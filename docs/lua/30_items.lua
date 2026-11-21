@@ -1,7 +1,8 @@
 -- Items panel: give items and wear what you own, without the game's menu.
 local U = require "lib.units"
 
-local CATS = { "0", "1", "2", "3 costume", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15" }
+local CATS = {}
+for c = 0, 15 do CATS[c + 1] = U.CATEGORY_NAMES[c] and string.format("%d %s", c, U.CATEGORY_NAMES[c]) or tostring(c) end
 local cat = vw.get("items.cat", 4)           -- combo index (1-based): category 3
 local add_id = vw.get("items.add_id", 3014)
 local add_n = vw.get("items.add_n", 1)

@@ -38,7 +38,7 @@ vw.panel("Heroine", function()
 
   ui.separator()
   local ids = {}
-  for s = 0, U.EQUIP_SLOT_COUNT - 1 do ids[#ids + 1] = string.format("%d: %s", s, tostring(U.equipped(s, U.CHAR_HEROINE) or "-")) end
+  for s = 0, U.EQUIP_SLOT_COUNT - 1 do ids[#ids + 1] = string.format("%s: %s", U.SLOT_NAMES[s], tostring(U.equipped(s, U.CHAR_HEROINE) or "-")) end
   ui.text_disabled("Equipment  " .. table.concat(ids, "  "))
   U.damage_row(U.CHAR_HEROINE, "heroine")
 end)
