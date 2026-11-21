@@ -17,6 +17,16 @@ local undo, status = nil, ""
 local EXEC, PLAYER_CODE, START = 0x13bda10, 0x13bda18, 0x5ce270
 local job
 
+-- endEquipItem on whatever change is pending (the game's binding does this without checks).
+local function end_exec(after)
+  local exec = vw.read_ptr(vw.va(EXEC)) or 0
+  if exec == 0 then return false end
+  local fn = vw.read_ptr(vw.read_ptr(exec) + 0xa8)
+  if not fn then return false end
+  job = { stage = "end", ticket = vw.call(fn, exec), frames = 0, after = after }
+  return true
+end
+
 local function start_equip(code, id)
   if not vw.call then status = "This build cannot call the game yet" return end
   if (vw.read_ptr(vw.va(EXEC)) or 0) ~= 0 then status = "The game is already changing clothes" return end
@@ -47,7 +57,7 @@ vw.on_frame(function()
       job.stage, job.thread, job.frames = "wait", thread, 0
     else
       vw.write_u64(vw.va(EXEC), 0)
-      status = string.format("Wearing %d (ran on thread %s)", job.id, job.thread or "?")
+      status = job.after or string.format("Wearing %d (ran on thread %s)", job.id, job.thread or "?")
       vw.log(status)
       job = nil
     end
@@ -58,8 +68,10 @@ vw.on_frame(function()
     if st < 0 then
       local fn = vw.read_ptr(vw.read_ptr(exec) + 0xa8)
       job.ticket, job.stage, job.frames = vw.call(fn, exec), "end", 0
-    elseif job.frames > 1200 then
-      status = "Still changing after 20 s; left to the game"; job = nil
+    elseif job.frames > 600 then
+      -- Seen once (6010): the change stayed at 1 and blocked every later one. Give it up.
+      local id = job.id
+      if not end_exec("Gave up on " .. id .. " after 10 s (try again, outside menus)") then job = nil end
     end
   end
 end)
@@ -111,6 +123,10 @@ vw.panel("Items", function()
       start_equip(vw.read_i32(vw.va(PLAYER_CODE)) or 1, back)
       undo = nil
     end
+  end
+  if not job and (vw.read_ptr(vw.va(EXEC)) or 0) ~= 0 then
+    if ui.button("Cancel stuck change") then end_exec("Cancelled the pending change") end
+    ui.tooltip("A clothes change is still pending (the game's or one from here) and blocks new ones")
   end
   if status ~= "" then ui.text(status) end
 end)

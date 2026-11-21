@@ -127,8 +127,8 @@ end
 M.EQUIP_SLOTS = 0x13bdac0
 M.EQUIP_SLOT_COUNT = 11
 -- What each slot is, seen in game (2026-11-22). Slots 9 and 10 take item categories 11 and 12.
-M.SLOT_NAMES = { [0] = "Hat", "Glasses", "Face acc.", "Costume", "4", "5", "6", "7", "8", "Hair", "Face" }
-M.CATEGORY_NAMES = { [0] = "Hat", "Glasses", "Face acc.", "Costume", [11] = "Hair", [12] = "Face" }
+M.SLOT_NAMES = { [0] = "Hat", "Glasses", "Face acc.", "Costume", "Gloves", "Hand item", "Earrings", "Bracelet", "Shoes", "Hair", "Face" }
+M.CATEGORY_NAMES = { [0] = "Hat", "Glasses", "Face acc.", "Costume", "Gloves", "Hand item", "Earrings", "Bracelet", "Shoes", [11] = "Hair", [12] = "Face" }
 
 -- Characters share the slot array, 11 slots each: player 0-10, heroine 11-21, Kasiwagi 22-32
 -- (CHAR_ID_PLAYER/HEROINE/KASIWAGI = 0/1/2).
