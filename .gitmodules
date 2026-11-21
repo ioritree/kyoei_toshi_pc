@@ -13,3 +13,6 @@
 [submodule "gpu/third_party/xbyak"]
 	path = gpu/third_party/xbyak
 	url = https://github.com/herumi/xbyak.git
+[submodule "gpu/third_party/lua"]
+	path = gpu/third_party/lua
+	url = https://github.com/lua/lua.git
