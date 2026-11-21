@@ -127,6 +127,20 @@ end
 M.EQUIP_SLOTS = 0x13bdac0
 M.EQUIP_SLOT_COUNT = 11
 
+-- Damage levels kept in the owned-item record, 4 parts each (setPlayerItemDamageLevel 0x67f1b0,
+-- setHeroineItemDamageLevel 0x67f340 write these). Writing 0 to all four cleans the worn costume at once.
+M.DAMAGE_PLAYER = { 0x08, 0x0c, 0x10, 0x14 }
+M.DAMAGE_HEROINE = { 0x1c, 0x20, 0x24, 0x28 }
+-- Seen in game on the player's costume (2026-11-22): collar, top, then two lower-body parts.
+M.DAMAGE_PARTS = { "Collar", "Top", "Lower 1", "Lower 2" }
+
+-- Owned-item record in the slot, or nil.
+function M.equipped_record(slot)
+  local rec = vw.read_ptr(vw.va(M.EQUIP_SLOTS) + slot * 8)
+  if not rec or rec == 0 then return nil end
+  return rec
+end
+
 -- Item id in the slot, or nil.
 function M.equipped(slot)
   local rec = vw.read_ptr(vw.va(M.EQUIP_SLOTS) + slot * 8)
