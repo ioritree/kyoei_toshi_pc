@@ -37,13 +37,14 @@ vw.panel("Heroine", function()
   end
 
   ui.separator()
-  local ids = {}
-  for s = 0, U.EQUIP_SLOT_COUNT - 1 do ids[#ids + 1] = string.format("%s: %s", U.SLOT_NAMES[s], tostring(U.equipped(s, U.CHAR_HEROINE) or "-")) end
-  ui.text_disabled("Equipment  " .. table.concat(ids, "  "))
-  U.damage_row(U.CHAR_HEROINE, "heroine")
+  if ui.header("Equipment##heroine") then
+    U.equipment_combos(U.CHAR_HEROINE, "heroine")
+    U.damage_row(U.CHAR_HEROINE, "heroine")
+  end
 end)
 
 vw.on_frame(function()
+  U.equip_tick()
   if not (lock_hp or lock_st) then return end
   local h = U.heroine()
   if not h then return end

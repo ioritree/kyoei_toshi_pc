@@ -39,17 +39,14 @@ vw.panel("Player", function()
   end
 
   if ui.header("Equipment") then
-    local ids = {}
-    for s = 0, U.EQUIP_SLOT_COUNT - 1 do ids[#ids + 1] = string.format("%s: %s", U.SLOT_NAMES[s], tostring(U.equipped(s) or "-")) end
-    ui.text(table.concat(ids, "   ", 1, 4))
-    ui.text(table.concat(ids, "   ", 5, 9))
-    ui.text(table.concat(ids, "   ", 10))
-    ui.text_disabled("Change them in the Items panel.")
+    U.equipment_combos(U.CHAR_PLAYER, "player")
+    ui.text_disabled("Shoes come with the costume. Faces from 12008 have no model in the game.")
     U.damage_row(U.CHAR_PLAYER, "player")
   end
 end)
 
 vw.on_frame(function()
+  U.equip_tick()
   if not (lock_hp or lock_st) then return end
   local p = U.player()
   if not p then return end

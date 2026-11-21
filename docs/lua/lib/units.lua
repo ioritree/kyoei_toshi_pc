@@ -212,4 +212,119 @@ function M.category_slot(cat)
 end
 
 
+-- ---- Changing clothes (verified 2026-11-22) ----
+-- As the game's scripts do it (script_cmn): startEquipItem = 0x5ce270(code, item id), which makes a
+-- UnitEquipExec unit kept at 0x13bda10; wait until its int at +0x70 is negative; endEquipItem =
+-- its vtable+0xa8, then clear the pointer. The game updates the equipment slots itself; writing
+-- them first makes the change a no-op. Codes: player *(0x13bda18), heroine 2, Kasiwagi 3.
+-- A change that never finishes asks for a model file the game does not have ("not found" in the
+-- log; faces from 12008, 6010): it is given up after 10 s, else it would block every later one.
+local EXEC, PLAYER_CODE, START = 0x13bda10, 0x13bda18, 0x5ce270
+local job, last_tick = nil, -1
+M.equip_status = ""
+
+function M.char_code(char)
+  if char == M.CHAR_HEROINE then return 2 elseif char == M.CHAR_KASIWAGI then return 3 end
+  return vw.read_i32(vw.va(PLAYER_CODE)) or 1
+end
+
+function M.equip_busy() return job ~= nil end
+function M.equip_pending() return job == nil and (vw.read_ptr(vw.va(EXEC)) or 0) ~= 0 end
+
+local function end_exec(after)
+  local exec = vw.read_ptr(vw.va(EXEC)) or 0
+  local fn = exec ~= 0 and vw.read_ptr(vw.read_ptr(exec) + 0xa8)
+  if not fn then return false end
+  job = { stage = "end", ticket = vw.call(fn, exec), frames = 0, after = after }
+  return true
+end
+function M.cancel_equip() return end_exec("Cancelled the pending change") end
+
+-- Puts item id on character char (default the player); gives one first if not owned.
+function M.equip(id, char)
+  if job then M.equip_status = "Busy" return false end
+  if (vw.read_ptr(vw.va(EXEC)) or 0) ~= 0 then M.equip_status = "A change is still pending" return false end
+  local rec = M.item(id)
+  if not rec then M.equip_status = "No item " .. id return false end
+  if (vw.read_i32(rec + 4) or 0) <= 0 then vw.write_i32(rec + 4, 1) end
+  local ticket = vw.call(vw.va(START), M.char_code(char), id)
+  if not ticket then M.equip_status = "Call queue full" return false end
+  job = { stage = "start", ticket = ticket, id = id, frames = 0 }
+  M.equip_status = "Changing to " .. id .. "..."
+  return true
+end
+
+-- Call from vw.on_frame (several scripts may; it runs once a frame).
+function M.equip_tick()
+  local f = vw.frame()
+  if not job or f == last_tick then return end
+  last_tick = f
+  job.frames = job.frames + 1
+  if job.stage == "start" or job.stage == "end" then
+    local r = vw.call_result(job.ticket)
+    if r == nil then
+      if job.frames > 300 then M.equip_status = "The game did not run the call"; job = nil end
+      return
+    end
+    if r == false then M.equip_status = "Call lost"; job = nil return end
+    if job.stage == "start" then
+      job.stage, job.frames = "wait", 0
+    else
+      vw.write_u64(vw.va(EXEC), 0)
+      M.equip_status = job.after or ("Wearing " .. job.id)
+      job = nil
+    end
+  else
+    local exec = vw.read_ptr(vw.va(EXEC)) or 0
+    if exec == 0 then M.equip_status = "The game did not start a change (" .. job.id .. ")"; job = nil return end
+    if (vw.read_i32(exec + 0x70) or 0) < 0 then
+      local id = job.id
+      if not end_exec("Wearing " .. id) then job = nil end
+    elseif job.frames > 600 then
+      local id = job.id
+      if not end_exec("Gave up on " .. id .. ": its model is probably missing (\"not found\" in the log)") then job = nil end
+    end
+  end
+end
+
+-- Item ids of a category, and "id NAME" labels for a combo (names from lib/item_names.lua,
+-- game data made by kyoei_re/tools/item_names.py; ids only without it).
+local ok_names, NAMES = pcall(require, "lib.item_names")
+M.ITEM_NAMES = ok_names and NAMES or {}
+local category_cache = {}
+function M.category_items(cat)
+  local c = category_cache[cat]
+  if c then return c.ids, c.labels end
+  local ids, labels = {}, {}
+  for rec, def in M.items() do
+    if vw.read_i32(def + 8) == cat then
+      local id = vw.read_u32(rec)
+      ids[#ids + 1] = id
+      labels[#labels + 1] = string.format("%d %s", id, M.ITEM_NAMES[id] or "")
+    end
+  end
+  if #ids > 0 then category_cache[cat] = { ids = ids, labels = labels } end
+  return ids, labels
+end
+
+-- Item category of each slot (slots 9 and 10 take categories 11 and 12).
+M.SLOT_CATEGORY = { [0] = 0, 1, 2, 3, 4, 5, 6, 7, 8, 11, 12 }
+
+-- One combo per slot for character char: picking an item puts it on.
+function M.equipment_combos(char, id)
+  for s = 0, M.EQUIP_SLOT_COUNT - 1 do
+    local ids, labels = M.category_items(M.SLOT_CATEGORY[s])
+    local worn = M.equipped(s, char)
+    local cur = 0 -- shows nothing if the worn item is not in the list
+    for i, v in ipairs(ids) do if v == worn then cur = i break end end
+    ui.width(260)
+    local pick = ui.combo(string.format("%s##eq%s%d", M.SLOT_NAMES[s], id, s), cur, labels)
+    if pick ~= cur and ids[pick] and not job then M.equip(ids[pick], char) end
+  end
+  if M.equip_pending() then
+    if ui.button("Cancel stuck change##" .. id) then M.cancel_equip() end
+  end
+  if M.equip_status ~= "" then ui.text_disabled(M.equip_status) end
+end
+
 return M
