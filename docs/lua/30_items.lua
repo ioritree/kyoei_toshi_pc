@@ -7,6 +7,11 @@ local cat = vw.get("items.cat", 4)           -- combo index (1-based): category 
 local add_id = vw.get("items.add_id", 3014)
 local add_n = vw.get("items.add_n", 1)
 local undo, status = nil, ""
+local filter = ""
+-- Item names from the game's item_data (lib/item_names.lua, made by kyoei_re/tools/item_names.py;
+-- game data, so not in git). Without it the list shows ids only.
+local ok_names, NAMES = pcall(require, "lib.item_names")
+if not ok_names then NAMES = {} end
 
 -- Changing the model is the game's startEquipItem / isEndEquipItem / endEquipItem (player binding
 -- 0x60f970): start = 0x5ce270(code, item id), which creates a UnitEquipExec unit (kept at
@@ -79,44 +84,14 @@ end)
 vw.panel("Items", function()
   if not vw.read_ptr(vw.va(U.ITEMS)) then ui.text_disabled("No item data yet") return end
 
-  ui.width(150); add_id = ui.input_int("Item id", add_id); vw.put("items.add_id", add_id)
-  ui.same_line(); ui.width(110); add_n = ui.input_int("Count", add_n); vw.put("items.add_n", add_n)
-  ui.same_line()
-  if ui.button("Set count") then
-    local rec, def = U.item(add_id)
-    if not rec then
-      status = "No item " .. add_id
-    else
-      local max = vw.read_i32(def + 0x30) or 1
-      local n = math.max(0, math.min(add_n, max))
-      vw.write_i32(rec + 4, n)
-      status = string.format("Item %d: count %d (max %d)", add_id, n, max)
-    end
-  end
-  ui.tooltip("Same as the game's script function that gives items (0x60e970): the count is kept under the item's maximum")
-
-  ui.separator()
   ui.width(120); cat = ui.combo("Category", cat, CATS); vw.put("items.cat", cat)
   local c = cat - 1
   local slot = U.category_slot(c)
   local worn = slot and U.equipped(slot)
   ui.same_line()
   ui.text_disabled(slot and string.format("slot %d, worn %s", slot, tostring(worn)) or "not worn")
-  local n = 0
-  for rec, def in U.items() do
-    if vw.read_i32(def + 8) == c and (vw.read_i32(rec + 4) or 0) > 0 then
-      local id = vw.read_u32(rec)
-      n = n + 1
-      if n % 6 ~= 1 then ui.same_line() end
-      local label = string.format("%d x%d%s##w%d", id, vw.read_i32(rec + 4), id == worn and " *" or "", id)
-      if ui.button(label) and slot and not job then
-        undo = worn
-        start_equip(vw.read_i32(vw.va(PLAYER_CODE)) or 1, id)
-      end
-    end
-  end
-  if n == 0 then ui.text_disabled("You own none") end
-  if slot then ui.text_disabled("Press one to wear it now (player). * = worn.") end
+  ui.width(200); filter = ui.input_text("Filter##items", filter)
+  ui.tooltip("Part of the name, e.g. POLICE, _F, TENNIS")
   if undo and not job then
     if ui.button("Back to " .. undo) then
       local back = undo
@@ -129,4 +104,44 @@ vw.panel("Items", function()
     ui.tooltip("A clothes change is still pending (the game's or one from here) and blocks new ones")
   end
   if status ~= "" then ui.text(status) end
+  local f = filter:upper()
+  local n = 0
+  for rec, def in U.items() do
+    if vw.read_i32(def + 8) == c then
+      local id = vw.read_u32(rec)
+      local name = NAMES[id] or ""
+      if f == "" or name:find(f, 1, true) or tostring(id):find(f, 1, true) then
+        n = n + 1
+        if n % 3 ~= 1 then ui.same_line() end
+        local owned = (vw.read_i32(rec + 4) or 0) > 0
+        local label = string.format("%s%d %s%s##w%d", id == worn and "* " or "", id, name, owned and "" or " (new)", id)
+        if ui.button(label) and slot and not job then
+          if not owned then vw.write_i32(rec + 4, 1) end
+          undo = worn
+          start_equip(vw.read_i32(vw.va(PLAYER_CODE)) or 1, id)
+        end
+      end
+    end
+  end
+  if n == 0 then ui.text_disabled("Nothing matches") end
+  if slot then ui.text_disabled("Press one to wear it now (player). * = worn; (new) = you don't own it yet, pressing gives you one.") end
+  ui.separator()
+  if ui.header("Give item by id") then
+    ui.width(150); add_id = ui.input_int("Item id", add_id); vw.put("items.add_id", add_id)
+    ui.same_line(); ui.width(110); add_n = ui.input_int("Count", add_n); vw.put("items.add_n", add_n)
+    ui.same_line()
+    if ui.button("Set count") then
+      local rec, def = U.item(add_id)
+      if not rec then
+        status = "No item " .. add_id
+      else
+        local max = vw.read_i32(def + 0x30) or 1
+        local n = math.max(0, math.min(add_n, max))
+        vw.write_i32(rec + 4, n)
+        status = string.format("Item %d: count %d (max %d)", add_id, n, max)
+      end
+    end
+    ui.tooltip("Same as the game's script function that gives items (0x60e970): the count is kept under the item's maximum")
+
+  end
 end)
