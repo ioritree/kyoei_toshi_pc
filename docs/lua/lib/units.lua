@@ -223,6 +223,12 @@ local EXEC, PLAYER_CODE, START = 0x13bda10, 0x13bda18, 0x5ce270
 local job, last_tick = nil, -1
 M.equip_status = ""
 
+-- Player sex: *(0x13bda18), 0 male, 1 female (isMale 0x60c740). It is also the player's code for
+-- startEquipItem. Each sex keeps an outfit in slots 33-43 (male) and 44-54 (female).
+M.SEX = 0x13bda18
+function M.sex() return vw.read_i32(vw.va(M.SEX)) end
+function M.sex_outfit(sex, slot) return M.equipped(slot, 3 + sex) end
+
 function M.char_code(char)
   if char == M.CHAR_HEROINE then return 2 elseif char == M.CHAR_KASIWAGI then return 3 end
   return vw.read_i32(vw.va(PLAYER_CODE)) or 1
@@ -254,10 +260,21 @@ function M.equip(id, char)
   return true
 end
 
+-- Several changes one after another: M.equip_list({id, ...}, char).
+local queue = {}
+function M.equip_list(ids, char)
+  for _, id in ipairs(ids) do queue[#queue + 1] = { id = id, char = char } end
+end
+
 -- Call from vw.on_frame (several scripts may; it runs once a frame).
 function M.equip_tick()
   local f = vw.frame()
-  if not job or f == last_tick then return end
+  if f == last_tick then return end
+  if not job and #queue > 0 and (vw.read_ptr(vw.va(EXEC)) or 0) == 0 then
+    local q = table.remove(queue, 1)
+    M.equip(q.id, q.char)
+  end
+  if not job then return end
   last_tick = f
   job.frames = job.frames + 1
   if job.stage == "start" or job.stage == "end" then

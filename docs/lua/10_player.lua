@@ -38,6 +38,18 @@ vw.panel("Player", function()
     end
   end
 
+  if ui.header("Sex (experiment)") then
+    local sex = U.sex() or 1
+    ui.text(string.format("Sex %d (%s)", sex, sex == 0 and "male" or "female"))
+    local other = 1 - sex
+    if ui.button(other == 0 and "Switch to male" or "Switch to female") and not U.equip_busy() then
+      vw.write_i32(vw.va(U.SEX), other)
+      -- that sex's outfit: costume, hair, face
+      U.equip_list({ U.sex_outfit(other, 3), U.sex_outfit(other, 9), U.sex_outfit(other, 10) }, U.CHAR_PLAYER)
+    end
+    ui.tooltip("Writes the player's sex and puts on that sex's costume, hair and face. The skeleton may only change after an area change or a load. Do not overwrite a save you care about.")
+  end
+
   if ui.header("Equipment") then
     U.equipment_combos(U.CHAR_PLAYER, "player")
     ui.text_disabled("Shoes come with the costume. Faces from 12008 have no model in the game.")
