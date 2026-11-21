@@ -74,9 +74,10 @@ vw.on_frame(function()
       local fn = vw.read_ptr(vw.read_ptr(exec) + 0xa8)
       job.ticket, job.stage, job.frames = vw.call(fn, exec), "end", 0
     elseif job.frames > 600 then
-      -- Seen once (6010): the change stayed at 1 and blocked every later one. Give it up.
+      -- Seen with 6010 and faces from 12008: the game asks for a model file the game data does not
+-- have ("open(...) -> not found" in the log), stays at 1 and would block every later change.
       local id = job.id
-      if not end_exec("Gave up on " .. id .. " after 10 s (try again, outside menus)") then job = nil end
+      if not end_exec("Gave up on " .. id .. " after 10 s: its model is probably missing (\"not found\" in the log)") then job = nil end
     end
   end
 end)
