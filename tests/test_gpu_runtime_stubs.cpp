@@ -19,6 +19,8 @@ void runtime_thread_attach_host(const char*) {}
 void runtime_memory_gpu_protect(uintptr_t, uint64_t, int, int) { std::abort(); }
 void runtime_restart() { std::abort(); }
 uintptr_t runtime_image_base() { return 0; }
+int runtime_guest_call_submit(uint64_t, const uint64_t*) { return -1; }
+int runtime_guest_call_poll(int, uint64_t*, char*, size_t) { return -1; }
 uint64_t runtime_image_size() { return 0; }
 void runtime_restart_with(const char*) { std::abort(); }
 int runtime_pad_button_count() { return 0; }

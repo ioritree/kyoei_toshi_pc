@@ -68,6 +68,75 @@ static _Thread_local GuestThread *current;
 static _Thread_local int32_t guest_errno;
 static const unsigned char *tls_template;
 static uint64_t tls_filesz, tls_memsz, tls_align=16;
+
+/* Calls from the F1 debug window's Lua (gpu/shim/vw_lua.cpp) into game code. They run on a game
+ * thread, not on the present thread: game code expects a game thread's TLS, and must not run
+ * beside the game's own update (a call that creates a unit would race the unit lists). The pad
+ * read (runtime_pad.c) drains them, one call per read. */
+typedef ABI uint64_t (*GuestCall)(uint64_t,uint64_t,uint64_t,uint64_t,uint64_t,uint64_t);
+enum { CALL_SLOTS=8, CALL_FREE=0, CALL_QUEUED, CALL_RUNNING, CALL_DONE };
+static struct { int ticket, state; uint64_t fn, args[6], result; char thread[32]; } calls[CALL_SLOTS];
+static int next_call_ticket=1;
+static pthread_mutex_t call_lock=PTHREAD_MUTEX_INITIALIZER;
+
+/* Queues fn(args[0..5]); returns a ticket, or -1 when the queue is full. A finished call nobody
+ * collected (its script was reloaded) gives up its slot. */
+int runtime_guest_call_submit(uint64_t fn, const uint64_t args[6]) {
+    int ticket=-1, slot=-1;
+    pthread_mutex_lock(&call_lock);
+    for (int i=0; i<CALL_SLOTS && slot<0; i++) if (calls[i].state==CALL_FREE) slot=i;
+    for (int i=0; i<CALL_SLOTS && slot<0; i++) if (calls[i].state==CALL_DONE) slot=i;
+    if (slot>=0) {
+        calls[slot].ticket=ticket=next_call_ticket++;
+        calls[slot].fn=fn;
+        memcpy(calls[slot].args,args,sizeof(calls[slot].args));
+        calls[slot].state=CALL_QUEUED;
+    }
+    pthread_mutex_unlock(&call_lock);
+    return ticket;
+}
+
+/* 1: done (result and the name of the thread it ran on are filled in, the ticket is used up);
+ * 0: not yet; -1: unknown ticket. */
+int runtime_guest_call_poll(int ticket, uint64_t *result, char *thread, size_t size) {
+    int r=-1;
+    pthread_mutex_lock(&call_lock);
+    for (int i=0; i<CALL_SLOTS; i++) {
+        if (calls[i].state==CALL_FREE || calls[i].ticket!=ticket) continue;
+        r=0;
+        if (calls[i].state==CALL_DONE) {
+            if (result) *result=calls[i].result;
+            if (thread && size) snprintf(thread,size,"%s",calls[i].thread);
+            calls[i].state=CALL_FREE;
+            r=1;
+        }
+        break;
+    }
+    pthread_mutex_unlock(&call_lock);
+    return r;
+}
+
+void runtime_guest_calls_drain(void) {
+    static int logged;
+    int slot=-1;
+    uint64_t fn=0, a[6];
+    pthread_mutex_lock(&call_lock);
+    for (int i=0; i<CALL_SLOTS && slot<0; i++) {
+        if (calls[i].state!=CALL_QUEUED) continue;
+        slot=i; fn=calls[i].fn; memcpy(a,calls[i].args,sizeof(a));
+        calls[i].state=CALL_RUNNING;
+    }
+    pthread_mutex_unlock(&call_lock);
+    if (slot<0) return;
+    const char *name=current && current->name[0] ? current->name : "(not a game thread)";
+    if (!logged) { logged=1; printf("Runtime: F1 window calls into the game run on thread %s\n",name); fflush(stdout); }
+    uint64_t r=((GuestCall)(uintptr_t)fn)(a[0],a[1],a[2],a[3],a[4],a[5]);
+    pthread_mutex_lock(&call_lock);
+    calls[slot].result=r;
+    snprintf(calls[slot].thread,sizeof(calls[slot].thread),"%s",name);
+    calls[slot].state=CALL_DONE;
+    pthread_mutex_unlock(&call_lock);
+}
 static size_t created, joined_count, exited;
 
 void runtime_set_main_tls(const void *data,uint64_t filesz,uint64_t memsz,uint64_t align) {

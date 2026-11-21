@@ -7,6 +7,62 @@ local add_id = vw.get("items.add_id", 3014)
 local add_n = vw.get("items.add_n", 1)
 local undo, status = nil, ""
 
+-- Changing the model is the game's startEquipItem / isEndEquipItem / endEquipItem (player binding
+-- 0x60f970): start = 0x5ce270(code, item id), which creates a UnitEquipExec unit (kept at
+-- 0x13bda10); it has finished when its int at +0x70 is negative; end = its vtable+0xa8, then the
+-- pointer is cleared. The player's code is *(0x13bda18); the heroine's is 2, Kasiwagi's 3.
+-- The game's own scripts (script_cmn) do exactly start, wait (PauseFrame) until isEnd, end, and
+-- touch nothing before: the slots are left for the change itself.
+local EXEC, PLAYER_CODE, START = 0x13bda10, 0x13bda18, 0x5ce270
+local job
+
+local function start_equip(code, id)
+  if not vw.call then status = "This build cannot call the game yet" return end
+  if (vw.read_ptr(vw.va(EXEC)) or 0) ~= 0 then status = "The game is already changing clothes" return end
+  local ticket = vw.call(vw.va(START), code, id)
+  if not ticket then status = "Call queue full" return end
+  job = { stage = "start", ticket = ticket, id = id, frames = 0 }
+  status = "Changing to " .. id .. "..."
+end
+
+vw.on_frame(function()
+  if not job then return end
+  job.frames = job.frames + 1
+  if job.stage == "start" or job.stage == "apply" or job.stage == "end" then
+    local r, thread = vw.call_result(job.ticket)
+    if r == nil then
+      if job.frames > 300 then status = "The game did not run the call"; job = nil end
+      return
+    end
+    if r == false then status = "Call lost"; job = nil return end
+    if job.stage == "apply" then
+      local exec = vw.read_ptr(vw.va(EXEC)) or 0
+      local fn = exec ~= 0 and vw.read_ptr(vw.read_ptr(exec) + 0xa8)
+      if not fn then status = "Lost the change"; job = nil return end
+      job.ticket, job.stage, job.frames = vw.call(fn, exec), "end", 0
+      return
+    end
+    if job.stage == "start" then
+      job.stage, job.thread, job.frames = "wait", thread, 0
+    else
+      vw.write_u64(vw.va(EXEC), 0)
+      status = string.format("Wearing %d (ran on thread %s)", job.id, job.thread or "?")
+      vw.log(status)
+      job = nil
+    end
+  elseif job.stage == "wait" then
+    local exec = vw.read_ptr(vw.va(EXEC)) or 0
+    if exec == 0 then status = "The game did not start a change (" .. job.id .. ")"; job = nil return end
+    local st = vw.read_i32(exec + 0x70) or 0
+    if st < 0 then
+      local fn = vw.read_ptr(vw.read_ptr(exec) + 0xa8)
+      job.ticket, job.stage, job.frames = vw.call(fn, exec), "end", 0
+    elseif job.frames > 1200 then
+      status = "Still changing after 20 s; left to the game"; job = nil
+    end
+  end
+end)
+
 vw.panel("Items", function()
   if not vw.read_ptr(vw.va(U.ITEMS)) then ui.text_disabled("No item data yet") return end
 
@@ -40,16 +96,20 @@ vw.panel("Items", function()
       n = n + 1
       if n % 6 ~= 1 then ui.same_line() end
       local label = string.format("%d x%d%s##w%d", id, vw.read_i32(rec + 4), id == worn and " *" or "", id)
-      if ui.button(label) and slot then
-        local u, err = U.wear(id)
-        if u then undo = u; status = "Wearing " .. id else status = err end
+      if ui.button(label) and slot and not job then
+        undo = worn
+        start_equip(vw.read_i32(vw.va(PLAYER_CODE)) or 1, id)
       end
     end
   end
   if n == 0 then ui.text_disabled("You own none") end
-  if slot then ui.text_disabled("Press one to mark it worn (player; * = worn). The model only changes through the game's menu for now.") end
-  if undo then
-    if ui.button("Undo last wear") then undo(); undo = nil; status = "Undone" end
+  if slot then ui.text_disabled("Press one to wear it now (player). * = worn.") end
+  if undo and not job then
+    if ui.button("Back to " .. undo) then
+      local back = undo
+      start_equip(vw.read_i32(vw.va(PLAYER_CODE)) or 1, back)
+      undo = nil
+    end
   end
   if status ~= "" then ui.text(status) end
 end)

@@ -33,6 +33,8 @@
 extern "C" {
 uintptr_t runtime_image_base(void); // src/probe.c
 uint64_t runtime_image_size(void);
+int runtime_guest_call_submit(uint64_t fn, const uint64_t args[6]); // src/runtime_thread.c
+int runtime_guest_call_poll(int ticket, uint64_t* result, char* thread, size_t size);
 }
 
 namespace VwLua {
@@ -337,6 +339,48 @@ int Rva(lua_State* state) {
     return 1;
 }
 
+// vw.call(address, ...): queues a call of game code at address (a function in the game image) with
+// up to 6 integer arguments. It runs on a game thread during a later frame, never here: returns a
+// ticket for vw.call_result, or nil when the queue is full.
+int Call(lua_State* state) {
+    const uintptr_t address = CheckAddress(state, 1), base = runtime_image_base();
+    luaL_argcheck(state, address >= base && address - base < runtime_image_size(), 1,
+                  "not an address in the game image");
+    const int count = lua_gettop(state) - 1;
+    luaL_argcheck(state, count <= 6, 8, "at most 6 arguments");
+    uint64_t args[6] = {};
+    for (int i = 0; i < count; i++) {
+        args[i] = lua_isboolean(state, i + 2) ? uint64_t(lua_toboolean(state, i + 2))
+                                               : uint64_t(luaL_checkinteger(state, i + 2));
+    }
+    const int ticket = runtime_guest_call_submit(address, args);
+    if (ticket < 0) {
+        lua_pushnil(state);
+    } else {
+        lua_pushinteger(state, ticket);
+    }
+    return 1;
+}
+
+// vw.call_result(ticket): nil while the call has not run; then its return value (rax) and the
+// name of the thread it ran on, once (the ticket is used up); false for an unknown ticket.
+int CallResult(lua_State* state) {
+    uint64_t result = 0;
+    char thread[32] = {};
+    const int done = runtime_guest_call_poll(int(luaL_checkinteger(state, 1)), &result, thread, sizeof(thread));
+    if (done < 0) {
+        lua_pushboolean(state, false);
+        return 1;
+    }
+    if (done == 0) {
+        lua_pushnil(state);
+        return 1;
+    }
+    lua_pushinteger(state, lua_Integer(result));
+    lua_pushstring(state, thread);
+    return 2;
+}
+
 int Register(lua_State* state, std::vector<Callback>& list, bool named) {
     if (loading_script.empty()) {
         // Callbacks run from these lists: adding to them now would move the entry being run.
@@ -583,7 +627,7 @@ constexpr luaL_Reg VwFunctions[] = {
     {"va", Va}, {"rva", Rva}, {"read_bytes", ReadBytes}, {"write_bytes", WriteBytes},
     {"read_string", ReadString}, {"readable", Readable}, {"hex", Hex}, {"patch", DoPatch},
     {"panel", Panel}, {"on_frame", OnFrame}, {"get", Get}, {"put", Put}, {"log", LuaLog},
-    {"time", Time}, {"frame", Frame}, {nullptr, nullptr},
+    {"time", Time}, {"frame", Frame}, {"call", Call}, {"call_result", CallResult}, {nullptr, nullptr},
 };
 
 constexpr luaL_Reg UiFunctions[] = {

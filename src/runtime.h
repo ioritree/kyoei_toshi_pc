@@ -40,6 +40,10 @@ void runtime_thread_report(void);
 void runtime_thread_dump(void);
 /* probe.c: "guest offset 0x...", "module.dll+0x..." or the raw address. */
 void runtime_describe_address(char *out, size_t size, uintptr_t address);
+/* Game-code calls queued by the F1 window's Lua, run on a game thread (runtime_thread.c). */
+int runtime_guest_call_submit(uint64_t fn, const uint64_t args[6]);
+int runtime_guest_call_poll(int ticket, uint64_t *result, char *thread, size_t size);
+void runtime_guest_calls_drain(void);
 #endif
 void runtime_set_main_tls(const void *data, uint64_t filesz, uint64_t memsz, uint64_t align);
 void runtime_thread_attach_main(void);

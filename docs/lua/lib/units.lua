@@ -206,30 +206,5 @@ function M.category_slot(cat)
   return vw.read_i32(vw.va(0x10d5a70) + cat * 4)
 end
 
--- What the game's equip function (0x60fc00) does for the player: point the slot at the item and
--- set the equipped flag (+0x18) on it and clear it on the other items of that slot. Returns an
--- undo function, or nil and why not.
-function M.wear(id)
-  local rec, def = M.item(id)
-  if not rec then return nil, "no such item" end
-  local cat = vw.read_i32(def + 8)
-  local slot = M.category_slot(cat)
-  if not slot then return nil, "category " .. tostring(cat) .. " is not worn" end
-  local slot_addr = vw.va(M.EQUIP_SLOTS) + slot * 8
-  local undo = { slot_addr = slot_addr, ptr = vw.read_ptr(slot_addr), flags = {} }
-  vw.write_u64(slot_addr, rec)
-  for r, d in M.items() do
-    local rid = vw.read_u32(r)
-    local same = rid == id or M.category_slot(vw.read_i32(d + 8) or -1) == slot
-    if same then
-      undo.flags[r] = vw.read_u32(r + 0x18)
-      vw.write_u32(r + 0x18, rid == id and 1 or 0)
-    end
-  end
-  return function()
-    vw.write_u64(undo.slot_addr, undo.ptr)
-    for r, v in pairs(undo.flags) do vw.write_u32(r + 0x18, v) end
-  end
-end
 
 return M

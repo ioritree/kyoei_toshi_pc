@@ -552,6 +552,7 @@ static ABI int32_t pad_close(int32_t handle) {
     opened=0; return 0;
 }
 static ABI int32_t pad_read_state(int32_t handle, PadData *data) {
+    runtime_guest_calls_drain(); /* the game's own thread, once per frame */
     if (handle!=PAD_HANDLE || !opened) return ERR_INVALID_HANDLE;
     if (!data) return ERR_INVALID_ARG;
     pthread_mutex_lock(&lock);
