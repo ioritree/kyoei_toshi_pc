@@ -127,6 +127,8 @@ end
 M.EQUIP_SLOTS = 0x13bdac0
 M.EQUIP_SLOT_COUNT = 11
 -- What each slot is, seen in game (2026-11-22). Slots 9 and 10 take item categories 11 and 12.
+-- Shoes come with the costume and cannot be changed alone; faces from 12008 (NPC faces) do not
+-- change.
 M.SLOT_NAMES = { [0] = "Hat", "Glasses", "Face acc.", "Costume", "Gloves", "Hand item", "Earrings", "Bracelet", "Shoes", "Hair", "Face" }
 M.CATEGORY_NAMES = { [0] = "Hat", "Glasses", "Face acc.", "Costume", "Gloves", "Hand item", "Earrings", "Bracelet", "Shoes", [11] = "Hair", [12] = "Face" }
 
