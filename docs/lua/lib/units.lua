@@ -127,25 +127,51 @@ end
 M.EQUIP_SLOTS = 0x13bdac0
 M.EQUIP_SLOT_COUNT = 11
 
--- Damage levels kept in the owned-item record, 4 parts each (setPlayerItemDamageLevel 0x67f1b0,
--- setHeroineItemDamageLevel 0x67f340 write these). Writing 0 to all four cleans the worn costume at once.
-M.DAMAGE_PLAYER = { 0x08, 0x0c, 0x10, 0x14 }
-M.DAMAGE_HEROINE = { 0x1c, 0x20, 0x24, 0x28 }
--- Seen in game on the player's costume (2026-11-22): collar, top, then two lower-body parts.
-M.DAMAGE_PARTS = { "Collar", "Top", "Lower 1", "Lower 2" }
+-- Characters share the slot array, 11 slots each: player 0-10, heroine 11-21, Kasiwagi 22-32
+-- (CHAR_ID_PLAYER/HEROINE/KASIWAGI = 0/1/2).
+M.CHAR_PLAYER, M.CHAR_HEROINE, M.CHAR_KASIWAGI = 0, 1, 2
 
--- Owned-item record in the slot, or nil.
-function M.equipped_record(slot)
-  local rec = vw.read_ptr(vw.va(M.EQUIP_SLOTS) + slot * 8)
+-- Battle damage: kept in the owned-item record of the worn costume, 4 ints per character at
+-- +0x08 + 0x14*char (setPlayerItemDamageLevel 0x67f1b0, setHeroineItemDamageLevel 0x67f340).
+-- The game checks each pair as a*4 + b <= 7 (0x8d5580: "アイテムのダメージ状態が不正です" every frame
+-- otherwise), so the first of a pair is 0-1 and the second 0-3. Seen on the player: collar, top,
+-- then two lower-body parts.
+M.DAMAGE_PARTS = { "Collar", "Top", "Lower 1", "Lower 2" }
+M.DAMAGE_MAX = { 1, 3, 1, 3 }
+function M.damage_offset(char, part) return 0x08 + 0x14 * char + 4 * (part - 1) end
+M.COSTUME_SLOT = 3
+
+-- Owned-item record in the slot (of character char, default the player), or nil.
+function M.equipped_record(slot, char)
+  local rec = vw.read_ptr(vw.va(M.EQUIP_SLOTS) + (slot + 11 * (char or 0)) * 8)
   if not rec or rec == 0 then return nil end
   return rec
 end
 
 -- Item id in the slot, or nil.
-function M.equipped(slot)
-  local rec = vw.read_ptr(vw.va(M.EQUIP_SLOTS) + slot * 8)
-  if not rec or rec == 0 then return nil end
-  return vw.read_u32(rec)
+function M.equipped(slot, char)
+  local rec = M.equipped_record(slot, char)
+  return rec and vw.read_u32(rec)
+end
+
+-- "Costume damage  Collar [ ] Top [ ] Lower 1 [ ] Lower 2 [ ]  [Clean]" for a character.
+function M.damage_row(char, id)
+  local rec = M.equipped_record(M.COSTUME_SLOT, char)
+  if not rec then return end
+  ui.text(string.format("Costume %d damage", vw.read_u32(rec) or 0))
+  for i = 1, 4 do
+    local off = M.damage_offset(char, i)
+    local v = vw.read_i32(rec + off) or 0
+    ui.same_line()
+    ui.width(50)
+    local nv = ui.slider_int(M.DAMAGE_PARTS[i] .. "##" .. id .. i, math.min(math.max(v, 0), M.DAMAGE_MAX[i]), 0, M.DAMAGE_MAX[i])
+    if nv ~= v then vw.write_i32(rec + off, nv) end
+  end
+  ui.same_line()
+  if ui.button("Clean##" .. id) then
+    for i = 1, 4 do vw.write_i32(rec + M.damage_offset(char, i), 0) end
+  end
+  ui.tooltip("Battle damage of the worn costume (0 = none). Kept with the item, so it stays after saving.")
 end
 
 return M

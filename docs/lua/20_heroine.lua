@@ -35,6 +35,12 @@ vw.panel("Heroine", function()
       U.set_pos(p, x, y, z)
     end
   end
+
+  ui.separator()
+  local ids = {}
+  for s = 0, U.EQUIP_SLOT_COUNT - 1 do ids[#ids + 1] = string.format("%d: %s", s, tostring(U.equipped(s, U.CHAR_HEROINE) or "-")) end
+  ui.text_disabled("Equipment  " .. table.concat(ids, "  "))
+  U.damage_row(U.CHAR_HEROINE, "heroine")
 end)
 
 vw.on_frame(function()

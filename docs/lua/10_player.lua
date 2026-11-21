@@ -44,22 +44,7 @@ vw.panel("Player", function()
     ui.text(table.concat(ids, "   ", 1, 6))
     ui.text(table.concat(ids, "   ", 7))
     ui.text_disabled("Costume = slot 3. Change it in the game's menu (writing it here would not rebuild the model).")
-    local rec = U.equipped_record(3)
-    if rec then
-      ui.text("Costume damage")
-      for i, off in ipairs(U.DAMAGE_PLAYER) do
-        ui.same_line()
-        ui.width(60)
-        local v = vw.read_i32(rec + off) or 0
-        local nv = ui.slider_int(U.DAMAGE_PARTS[i] .. "##dmg" .. i, v, 0, 3)
-        if nv ~= v then vw.write_i32(rec + off, nv) end
-      end
-      ui.same_line()
-      if ui.button("Clean") then
-        for _, off in ipairs(U.DAMAGE_PLAYER) do vw.write_i32(rec + off, 0) end
-      end
-      ui.tooltip("Battle damage of the worn costume: collar, top, lower body 1 and 2 (0 = none). Kept with the item, so it stays after saving.")
-    end
+    U.damage_row(U.CHAR_PLAYER, "player")
   end
 end)
 
