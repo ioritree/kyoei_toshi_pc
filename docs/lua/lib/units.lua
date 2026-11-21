@@ -121,4 +121,17 @@ function M.fill(unit, off, off_max)
   if m and m > 0 then vw.write_f32(unit + off, m) end
 end
 
+-- Equipment: not in the unit. VA 0x13bdac0 + slot*8 points at an owned-item record
+-- (array at *(0x13bdab8), 0x58 bytes each: +0 item id, +4 count, +0x18 equipped).
+-- The first digit(s) of an id above 1000 are its category (3xxx = costume, slot 3).
+M.EQUIP_SLOTS = 0x13bdac0
+M.EQUIP_SLOT_COUNT = 11
+
+-- Item id in the slot, or nil.
+function M.equipped(slot)
+  local rec = vw.read_ptr(vw.va(M.EQUIP_SLOTS) + slot * 8)
+  if not rec or rec == 0 then return nil end
+  return vw.read_u32(rec)
+end
+
 return M

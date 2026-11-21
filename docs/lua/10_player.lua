@@ -37,6 +37,14 @@ vw.panel("Player", function()
       U.set_pos(p, saved[1], saved[2], saved[3])
     end
   end
+
+  if ui.header("Equipment") then
+    local ids = {}
+    for s = 0, U.EQUIP_SLOT_COUNT - 1 do ids[#ids + 1] = string.format("%d: %s", s, tostring(U.equipped(s) or "-")) end
+    ui.text(table.concat(ids, "   ", 1, 6))
+    ui.text(table.concat(ids, "   ", 7))
+    ui.text_disabled("Costume = slot 3. Change it in the game's menu (writing it here would not rebuild the model).")
+  end
 end)
 
 vw.on_frame(function()
