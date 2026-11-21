@@ -111,6 +111,7 @@ std::mutex imgui_mutex; // the ImGui context: window thread (input) and present 
 bool initialized = false;
 std::atomic<bool> menu_open{false};
 std::atomic<bool> debug_open{false}; // F1: Lua debug window (vw_lua.cpp)
+std::atomic<bool> debug_typing{false}; // a text field of the F1 window has the keyboard
 bool r3_down = false, l2_down = false;
 std::atomic<bool> loading{false};
 std::atomic<u32> loading_done{0}, loading_total{0};
@@ -891,6 +892,7 @@ void UpdateTextInput(SDL_Window* window) {
     {
         std::scoped_lock lock{imgui_mutex};
         want = initialized && (menu_open || debug_open) && ImGui::GetIO().WantTextInput;
+        debug_typing = want && debug_open && !menu_open;
     }
     if (want != SDL_TextInputActive(window)) {
         if (want) {
@@ -1007,11 +1009,6 @@ bool HandleEvent(const SDL_Event& event) {
             io.MouseDrawCursor = menu_open || debug_open;
             return true;
         }
-        if (down && !event.key.repeat && debug_open && !menu_open && event.key.key == SDLK_ESCAPE) {
-            debug_open = false;
-            io.MouseDrawCursor = false;
-            return true;
-        }
         if (down && !event.key.repeat &&
             (event.key.key == SDLK_INSERT || (menu_open && event.key.key == SDLK_ESCAPE))) {
             SetOpen(event.key.key == SDLK_INSERT ? !menu_open : false);
@@ -1026,7 +1023,9 @@ bool HandleEvent(const SDL_Event& event) {
         if (const ImGuiKey key = KeyFromSdl(event.key.key); key != ImGuiKey_None) {
             io.AddKeyEvent(key, down);
         }
-        return true;
+        // The F1 window alone keeps the game playable: keys reach the game unless a text field
+        // of the window has the keyboard.
+        return menu_open || io.WantTextInput;
     }
     case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
     case SDL_EVENT_GAMEPAD_BUTTON_UP: {
@@ -1040,8 +1039,8 @@ bool HandleEvent(const SDL_Event& event) {
                 return true;
             }
         }
-        if (!is_open) {
-            return false;
+        if (!menu_open) {
+            return false; // the F1 window leaves the pad to the game
         }
         if (const ImGuiKey key = KeyFromGamepad(button); key != ImGuiKey_None) {
             io.AddKeyEvent(key, down);
@@ -1133,7 +1132,9 @@ bool Visible() {
 }
 
 bool CapturesInput() {
-    return menu_open || debug_open || text_entry_active || choice_active;
+    // Not the F1 debug window: the game is played while it is open (HandleEvent passes it input).
+    // The game polls the keyboard (runtime_pad.c), so typing in the F1 window holds it neutral.
+    return menu_open || debug_typing || text_entry_active || choice_active;
 }
 
 void BeginChoice(const std::string& title, const std::vector<std::string>& items,

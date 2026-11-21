@@ -1,7 +1,8 @@
 # Lua debug scripts (F1)
 
-**F1** opens the Lua debug window (Esc or F1 closes it; Insert is still the settings menu). While
-it is open the game gets no keyboard or pad input.
+**F1** opens the Lua debug window (F1 again closes it; Insert is still the settings menu). The
+game stays playable while it is open: the pad and the keyboard still go to the game (the keyboard
+not while a text field of the window is being typed in); the mouse works the window.
 
 Scripts are the `.lua` files in `scripts/` next to `vw.ini` (the `VW_SCRIPTS` variable names
 another folder). They load at start; saving any of them reloads them all (or press **Reload**),
