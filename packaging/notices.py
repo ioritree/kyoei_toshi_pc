@@ -16,7 +16,7 @@ VENDORED = {
     'SPIRV-Headers': 'gpu/third_party/sirit/externals/SPIRV-Headers/LICENSE',
     'magic_enum': 'gpu/third_party/magic_enum/LICENSE', 'miniz': 'gpu/third_party/miniz/LICENSE',
     'xbyak': 'gpu/third_party/xbyak/COPYRIGHT', 'half': 'gpu/third_party/half/LICENSE.txt',
-    'DejaVu': 'gpu/third_party/fonts/LICENSE-DejaVu.txt',
+    'DejaVu': 'gpu/third_party/fonts/LICENSE-DejaVu.txt', 'Lua': 'gpu/third_party/LICENSE-Lua.txt',
 }
 STATIC = ('zlib', 'xxhash', 'fmt', 'zycore', 'zydis', 'sdl3', 'ffmpeg')
 

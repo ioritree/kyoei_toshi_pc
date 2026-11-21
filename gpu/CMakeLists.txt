@@ -172,6 +172,18 @@ target_sources(vwgpu PRIVATE third_party/imgui/imgui.cpp third_party/imgui/imgui
 target_include_directories(vwgpu PRIVATE third_party/imgui third_party/imgui/backends)
 target_compile_definitions(vwgpu PRIVATE IMGUI_IMPL_VULKAN_NO_PROTOTYPES
     VW_FONT_PATH="${CMAKE_CURRENT_SOURCE_DIR}/third_party/fonts/DejaVuSans.ttf")
+# Lua 5.4 (third_party/lua, MIT) for the F1 debug scripts (shim/vw_lua.cpp). Compiled as C++ so
+# a script error unwinds the bindings' C++ frames (exceptions) instead of longjmp-ing over them.
+file(GLOB VW_LUA_SOURCES CONFIGURE_DEPENDS third_party/lua/l*.c)
+list(FILTER VW_LUA_SOURCES EXCLUDE REGEX "/(lua|luac|ltests)\\.c$")
+add_library(vwlua STATIC ${VW_LUA_SOURCES})
+set_source_files_properties(${VW_LUA_SOURCES} PROPERTIES LANGUAGE CXX)
+target_compile_options(vwlua PRIVATE -w)
+target_include_directories(vwlua PUBLIC third_party/lua)
+if (NOT WIN32)
+    target_compile_definitions(vwlua PRIVATE LUA_USE_POSIX)
+endif()
+target_link_libraries(vwgpu PRIVATE vwlua)
 set_source_files_properties(shim/vw_overlay.cpp PROPERTIES
     OBJECT_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/third_party/fonts/DejaVuSans.ttf)
 target_include_directories(vwgpu PRIVATE shim shadps4 ${SHADER_INCLUDE} third_party/gcn/include third_party/half/include)

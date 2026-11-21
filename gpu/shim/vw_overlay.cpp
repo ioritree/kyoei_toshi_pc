@@ -14,6 +14,7 @@
 
 #include <SDL3/SDL.h>
 #include "vw_settings.h"
+#include "vw_lua.h"
 #include "vw_graphics.h"
 #include "vw_perf_stats.h"
 
@@ -109,6 +110,7 @@ namespace {
 std::mutex imgui_mutex; // the ImGui context: window thread (input) and present thread
 bool initialized = false;
 std::atomic<bool> menu_open{false};
+std::atomic<bool> debug_open{false}; // F1: Lua debug window (vw_lua.cpp)
 bool r3_down = false, l2_down = false;
 std::atomic<bool> loading{false};
 std::atomic<u32> loading_done{0}, loading_total{0};
@@ -143,7 +145,7 @@ void SetOpen(bool value) {
     if (menu_open.exchange(value) == value) {
         return;
     }
-    ImGui::GetIO().MouseDrawCursor = value;
+    ImGui::GetIO().MouseDrawCursor = value || debug_open;
     if (value) {
         requested_tab = VwSettings::Get().menu_tab;
     }
@@ -888,7 +890,7 @@ void UpdateTextInput(SDL_Window* window) {
     bool want = false;
     {
         std::scoped_lock lock{imgui_mutex};
-        want = initialized && menu_open && ImGui::GetIO().WantTextInput;
+        want = initialized && (menu_open || debug_open) && ImGui::GetIO().WantTextInput;
     }
     if (want != SDL_TextInputActive(window)) {
         if (want) {
@@ -987,7 +989,7 @@ bool HandleEvent(const SDL_Event& event) {
         }
     }
     ImGuiIO& io = ImGui::GetIO();
-    const bool is_open = menu_open;
+    const bool is_open = menu_open || debug_open;
     switch (event.type) {
     case SDL_EVENT_KEY_DOWN:
     case SDL_EVENT_KEY_UP: {
@@ -1000,9 +1002,19 @@ bool HandleEvent(const SDL_Event& event) {
             Vulkan::FrameCapture::Request();
             return true;
         }
+        if (down && !event.key.repeat && event.key.key == SDLK_F1) {
+            debug_open = !debug_open;
+            io.MouseDrawCursor = menu_open || debug_open;
+            return true;
+        }
+        if (down && !event.key.repeat && debug_open && !menu_open && event.key.key == SDLK_ESCAPE) {
+            debug_open = false;
+            io.MouseDrawCursor = false;
+            return true;
+        }
         if (down && !event.key.repeat &&
-            (event.key.key == SDLK_INSERT || (is_open && event.key.key == SDLK_ESCAPE))) {
-            SetOpen(event.key.key == SDLK_INSERT ? !is_open : false);
+            (event.key.key == SDLK_INSERT || (menu_open && event.key.key == SDLK_ESCAPE))) {
+            SetOpen(event.key.key == SDLK_INSERT ? !menu_open : false);
             return true;
         }
         if (!is_open) {
@@ -1024,7 +1036,7 @@ bool HandleEvent(const SDL_Event& event) {
         if (button == SDL_GAMEPAD_BUTTON_RIGHT_STICK) {
             r3_down = down;
             if (down && l2_down) {
-                SetOpen(!is_open);
+                SetOpen(!menu_open);
                 return true;
             }
         }
@@ -1041,7 +1053,7 @@ bool HandleEvent(const SDL_Event& event) {
             const bool down = event.gaxis.value > 16000;
             if (down && !l2_down && r3_down) {
                 l2_down = true;
-                SetOpen(!is_open);
+                SetOpen(!menu_open);
                 return true;
             }
             l2_down = down;
@@ -1116,12 +1128,12 @@ void SetLoading(bool active, u32 done, u32 total) {
 
 bool Visible() {
     const auto& s = VwSettings::Get();
-    return initialized && (loading || background_total || menu_open || text_entry_active || choice_active ||
+    return initialized && (loading || background_total || menu_open || debug_open || text_entry_active || choice_active ||
                            choice_retiring || s.show_fps);
 }
 
 bool CapturesInput() {
-    return menu_open || text_entry_active || choice_active;
+    return menu_open || debug_open || text_entry_active || choice_active;
 }
 
 void BeginChoice(const std::string& title, const std::vector<std::string>& items,
@@ -1149,6 +1161,9 @@ void SetTextEntry(bool active, const std::string& prompt, const std::string& tex
 }
 
 void NotePresent() {
+    if (initialized) {
+        VwLua::Tick(); // F1 scripts: loading, reloading, on_frame callbacks (window closed too)
+    }
     const auto now = std::chrono::steady_clock::now();
     const float ms = std::chrono::duration<float, std::milli>(now - last_present).count();
     last_present = now;
@@ -1202,6 +1217,10 @@ void Render(vk::CommandBuffer cmdbuf, vk::ImageView view, vk::Extent2D extent) {
     }
     if (menu_open) {
         Menu();
+    }
+    if (debug_open && !VwLua::Draw()) {
+        debug_open = false;
+        io.MouseDrawCursor = menu_open;
     }
     if (VwSettings::Get().show_fps && !menu_open) {
         FpsCounter();

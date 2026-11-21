@@ -4,6 +4,8 @@
 
 /* The settings menu of the GPU library restarts through probe.c, which tests do not link. */
 void runtime_restart(void) { abort(); }
+uintptr_t runtime_image_base(void) { return 0; }
+uint64_t runtime_image_size(void) { return 0; }
 void runtime_restart_with(const char *name) { (void)name; abort(); }
 #include <assert.h>
 #include <stdio.h>

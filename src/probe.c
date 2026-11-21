@@ -35,6 +35,7 @@ typedef struct { uint64_t target, kind, value, addend; } Reloc;
 static char (*names)[128];
 static uint64_t import_count;
 static unsigned char *image;
+static uint64_t image_size;
 static size_t page_size;
 typedef struct { uint64_t base, size, init, tls_address, tls_memsz, tls_filesz, tls_module; } LinkedModule;
 static LinkedModule modules[16];
@@ -117,6 +118,9 @@ static void describe_address(char *out, size_t size, uintptr_t address) {
     snprintf(out,size,"%p",(void *)address);
 }
 void runtime_describe_address(char *out, size_t size, uintptr_t address) { describe_address(out,size,address); }
+/* The game image (eboot + linked modules) in this process: PS4 address x is at base + x. */
+uintptr_t runtime_image_base(void) { return (uintptr_t)image; }
+uint64_t runtime_image_size(void) { return image_size; }
 /* Guest return addresses on the stack above `from`: values into the guest image that a call
  * instruction precedes (e8 rel32, or ff /2 of 2, 3, 4 or 6 bytes). A trace without frame pointers;
  * it may include stale return addresses left on the stack. Reads cannot fault. */
@@ -972,6 +976,7 @@ int main(int argc, char **argv) {
         }
     }
     image = allocate(round_page(size));
+    image_size = size;
     if (fread(image, 1, size, f) != size || fgetc(f) != EOF) fail("incorrect memory image size");
     fclose(f);
     if (!cpu_only) {

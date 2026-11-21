@@ -11,7 +11,7 @@ MINGW*|MSYS*)
     for tool in clang cmake ninja pkg-config; do
         command -v "$tool" >/dev/null || { echo "Need $tool from MSYS2 CLANG64 (packaging/windows/README.md)." >&2; exit 1; }
     done
-    if [[ ! -f gpu/third_party/imgui/imgui.h || ! -f gpu/third_party/xbyak/xbyak/xbyak.h ]]; then
+    if [[ ! -f gpu/third_party/imgui/imgui.h || ! -f gpu/third_party/xbyak/xbyak/xbyak.h || ! -f gpu/third_party/lua/lua.h ]]; then
         git submodule update --init --recursive
     fi
     # --static (packaging): FFmpeg, SDL3 and the others from packaging/deps.sh, linked in.
@@ -62,7 +62,7 @@ if [[ -z $pgo ]]; then
 fi
 mkdir -p pgo
 # Submodules (git clone --recursive, or: git submodule update --init).
-if [[ ! -f gpu/third_party/imgui/imgui.h ]]; then
+if [[ ! -f gpu/third_party/imgui/imgui.h || ! -f gpu/third_party/lua/lua.h ]]; then
     git submodule update --init --recursive
 fi
 # --static: the release executable, out/static/vwport, with the GPU library and the static
