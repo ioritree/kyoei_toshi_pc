@@ -39,6 +39,7 @@ real addresses (the port applied the relocations): use them as they are, without
 | `vw.log(...)`, `print(...)` | to the window's log and last_run.log |
 | `vw.time()`, `vw.frame()` | seconds since start, frame counter |
 | `vw.call(addr, ...)` → ticket or nil | queues a call of a game function (an address in the game image) with up to 6 integer arguments. It runs on the game's main thread during a later frame (the pad read drains one call per read), never in the script; nil when the 8-entry queue is full |
+| `vw.scratch()` → address | a 4 KiB buffer of host memory that game code may write, e.g. the out parameter of a function called with `vw.call`. One buffer for every script and the whole run |
 | `vw.call_result(ticket)` | nil until the call has run, then its return value and the thread name (once); false for an unknown ticket. Poll it from `vw.on_frame` |
 
 A callback that fails is not called again until the next reload (a panel shows **Retry**).

@@ -362,6 +362,15 @@ int Call(lua_State* state) {
     return 1;
 }
 
+// vw.scratch(): the address of a 4 KiB buffer of host memory that game code may write, such as an
+// out parameter of a function called with vw.call. It is the same buffer for every script and for
+// the whole run.
+alignas(64) uint8_t scratch[4096];
+int Scratch(lua_State* state) {
+    lua_pushinteger(state, lua_Integer(reinterpret_cast<uintptr_t>(scratch)));
+    return 1;
+}
+
 // vw.call_result(ticket): nil while the call has not run; then its return value (rax) and the
 // name of the thread it ran on, once (the ticket is used up); false for an unknown ticket.
 int CallResult(lua_State* state) {
@@ -627,7 +636,8 @@ constexpr luaL_Reg VwFunctions[] = {
     {"va", Va}, {"rva", Rva}, {"read_bytes", ReadBytes}, {"write_bytes", WriteBytes},
     {"read_string", ReadString}, {"readable", Readable}, {"hex", Hex}, {"patch", DoPatch},
     {"panel", Panel}, {"on_frame", OnFrame}, {"get", Get}, {"put", Put}, {"log", LuaLog},
-    {"time", Time}, {"frame", Frame}, {"call", Call}, {"call_result", CallResult}, {nullptr, nullptr},
+    {"time", Time}, {"frame", Frame}, {"call", Call}, {"call_result", CallResult}, {"scratch", Scratch},
+    {nullptr, nullptr},
 };
 
 constexpr luaL_Reg UiFunctions[] = {
