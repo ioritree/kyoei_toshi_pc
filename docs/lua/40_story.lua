@@ -9,19 +9,15 @@ local filter, allow = "", false
 local MAX_ROWS = 300
 
 local function jumps()
-  ui.text_disabled("Not tested yet. Save in another slot first.")
-  if ui.button("Title screen") then S.title() end
-  ui.same_line()
-  if ui.button("Chapter select") then S.chapter_select() end
-  ui.tooltip("The game's own chapter select. Like starting from the title: it may ask for sex and name and take off worn clothes.")
+  ui.text_disabled("Save in another slot first.")
   local list = S.chapters()
   if #list == 0 then ui.text_disabled("No chapter list yet") return end
   local labels = {}
-  for i, no in ipairs(list) do labels[i] = string.format("Chapter %d (%s)", i, S.stage_label(no)) end
+  for i, no in ipairs(list) do labels[i] = string.format("%s (%s)", S.episode_label(no) or "?", S.stage_label(no)) end
   chapter = math.max(1, math.min(chapter, #labels))
   ui.width(200); chapter = ui.combo("##chapter", chapter, labels); vw.put("story.chapter", chapter)
   local no = list[chapter]
-  ui.text_disabled("Start and Gate keep items, flags and the party as they are.")
+  ui.text_disabled("Start / Gate go straight to this chapter, keeping items, flags and the party.")
   local points = S.save_points(no)
   if #points == 0 then
     if ui.button("Start") then S.goto_stage(no, S.START_GATE) end
@@ -35,6 +31,12 @@ local function jumps()
     end)
     if i % 5 ~= 0 and i < #points then ui.same_line() end
   end
+  ui.separator()
+  ui.text_disabled("Game screens (the chapter above is not used):")
+  if ui.button("Title screen") then S.title() end
+  ui.same_line()
+  if ui.button("Stage select menu") then S.chapter_select() end
+  ui.tooltip("The game's own developer stage select: pick the chapter, gate and sex there. Entering a stage from it resets sex, names and worn clothes.")
 end
 
 local function flags()
@@ -75,7 +77,8 @@ end
 
 vw.panel("Story", function()
   local no, gate, pending = S.current()
-  ui.text(string.format("Stage %s   gate %s%s", no and S.stage_label(no) or "?", gate or "?",
+  ui.text(string.format("Stage %s%s   gate %s%s", no and S.stage_label(no) or "?",
+    no and S.episode_label(no) and ("  " .. S.episode_label(no)) or "", gate or "?",
     pending and "   (changing)" or ""))
   ui.tooltip("Gate: where the stage was entered; 10 is its start")
   if S.status ~= "" then ui.text(S.status) end

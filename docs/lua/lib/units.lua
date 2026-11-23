@@ -74,22 +74,28 @@ end
 
 -- The heroine (getter 0x61aaf0): a live kind-1 unit of one of her types. Seen in list 2; the
 -- list the game picks is computed (0x6f3e40), so the last hit is remembered and the rest searched.
-local heroine_list = 2
-function M.heroine()
+local last_list = {}
+local function find_companion(types)
   local function scan(i)
     for unit in M.units(i) do
-      if M.HEROINE_TYPES[M.type_of(unit) or 0] and alive(unit, function(k) return k == 1 end) then return unit end
+      if types[M.type_of(unit) or 0] and alive(unit, function(k) return k == 1 end) then return unit end
     end
   end
-  local u = scan(heroine_list)
+  local first = last_list[types] or 2
+  local u = scan(first)
   if u then return u end
   for i = 0, 15 do
-    if i ~= heroine_list then
+    if i ~= first then
       u = scan(i)
-      if u then heroine_list = i; return u end
+      if u then last_list[types] = i; return u end
     end
   end
 end
+function M.heroine() return find_companion(M.HEROINE_TYPES) end
+
+-- Kasiwagi (getter 0x61ad50): same search with her three types.
+M.KASIWAGI_TYPES = { [0x14d6990] = true, [0x14d6e60] = true, [0x14d7270] = true }
+function M.kasiwagi() return find_companion(M.KASIWAGI_TYPES) end
 
 function M.pos(unit)
   return vw.read_f32(unit + M.OFF.pos), vw.read_f32(unit + M.OFF.pos + 4), vw.read_f32(unit + M.OFF.pos + 8)
@@ -137,7 +143,7 @@ M.CATEGORY_NAMES = { [0] = "Hat", "Glasses", "Face acc.", "Costume", "Gloves", "
 M.CHAR_PLAYER, M.CHAR_HEROINE, M.CHAR_KASIWAGI = 0, 1, 2
 
 -- Battle damage: kept in the owned-item record of the worn costume, 4 ints per character at
--- +0x08 + 0x14*char (setPlayerItemDamageLevel 0x67f1b0, setHeroineItemDamageLevel 0x67f340).
+-- +0x08 + 0x14*char (setPlayerItemDamageLevel 0x67f1b0, setHeroineItemDamageLevel 0x67f340, setKasiwagiItemDamageLevel 0x67f4d0 at +0x30).
 -- The game checks each pair as a*4 + b <= 7 (0x8d5580: "アイテムのダメージ状態が不正です" every frame
 -- otherwise), so the first of a pair is 0-1 and the second 0-3. Seen on the player: collar, top,
 -- then two lower-body parts.

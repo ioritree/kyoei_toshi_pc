@@ -37,6 +37,22 @@ function M.stage_label(no)
   return tostring(no)
 end
 
+-- The name the game's stage select gives a stage: episodes 1-17, episode 10 in three parts
+-- (210, 2102, 2103). nil for stages not in the chapter list.
+function M.episode_label(no)
+  local list, ep = M.chapters(), 0
+  for _, n in ipairs(list) do
+    if n == 2102 then
+      if no == n then return "Episode 10 part 2a" end
+    elseif n == 2103 then
+      if no == n then return "Episode 10 part 2b" end
+    else
+      ep = ep + 1
+      if no == n then return n == 210 and "Episode 10 part 1" or ("Episode " .. ep) end
+    end
+  end
+end
+
 -- number -> type address and type (PS4 address) -> number, from the game's table, which it fills
 -- at start.
 local by_no, by_type
