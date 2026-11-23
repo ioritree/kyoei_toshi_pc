@@ -149,6 +149,7 @@ end
 -- Call from vw.on_frame.
 function M.tick()
   if not job then adopt() end
+  M.steer_tick()
   if M.free and M.stage ~= stage() then
     M.free, M.old = nil, nil
     if not job then say("New stage: the free camera is gone") end
@@ -188,5 +189,67 @@ function M.tick()
 end
 
 function M.busy() return job ~= nil end
+
+-- ---- Steering with the pad (vw.pad / vw.pad_block, from vwport.exe of 2026-11-24 on) ----
+-- While on, the game gets a released pad (the player stands still) and the script moves the
+-- camera; the camera's own update still turns target, pitch, yaw and distance into the eye.
+M.pad_control = vw.get("freecam.pad", true)
+M.hold = false                                -- "hold the camera still": the pad goes to the game
+M.speed = vw.get("freecam.speed", 0.25)       -- metres per frame at full stick
+M.turn = vw.get("freecam.turn", 2.5)          -- degrees per frame at full stick
+local B = { L1 = 0x400, R1 = 0x800, UP = 0x10, DOWN = 0x40, OPTIONS = 0x8 }
+local last_buttons = 0
+
+local function stick(v)
+  local x = ((v or 128) - 128) / 127
+  if math.abs(x) < 0.15 then return 0 end
+  return x
+end
+
+function M.can_steer() return vw.pad ~= nil and vw.pad_block ~= nil end
+
+local function steer()
+  local f = M.free
+  local buttons, lx, ly, rx, ry, l2, r2 = vw.pad()
+  if not buttons then return end
+  vw.pad_block(250)
+  local pressed = buttons & ~last_buttons
+  last_buttons = buttons
+  if pressed & B.OPTIONS ~= 0 then M.disable() return end
+  local mul = (buttons & B.R1 ~= 0 and 4 or 1) * (buttons & B.L1 ~= 0 and 0.25 or 1)
+  -- turn (the game's own directions: yaw and pitch go down for right / down on the stick)
+  local yaw = (vw.read_f32(f + M.OFF.yaw) or 0) - stick(rx) * M.turn * math.min(mul, 2)
+  local pitch = (vw.read_f32(f + M.OFF.pitch) or 0) - stick(ry) * M.turn * math.min(mul, 2)
+  vw.write_f32(f + M.OFF.yaw, yaw)
+  vw.write_f32(f + M.OFF.pitch, math.max(-89, math.min(89, pitch)))
+  -- move along the view (+0x690: unit vector from the eye to the target, set by the game)
+  local fx, fz = vw.read_f32(f + 0x690) or 0, vw.read_f32(f + 0x698) or 0
+  local len = math.sqrt(fx * fx + fz * fz)
+  if len > 0.001 then fx, fz = fx / len, fz / len end
+  local fwd, side = -stick(ly), stick(lx)
+  local up = ((r2 or 0) - (l2 or 0)) / 255
+  local s = M.speed * mul
+  local t = f + M.OFF.target
+  local x, y, z = vw.read_f32(t), vw.read_f32(t + 4), vw.read_f32(t + 8)
+  if not (x and y and z) then return end
+  vw.write_f32(t, x + (fx * fwd - fz * side) * s)
+  vw.write_f32(t + 4, y + up * s)
+  vw.write_f32(t + 8, z + (fz * fwd + fx * side) * s)
+  -- field of view on the d-pad
+  local fov = vw.read_f32(f + M.OFF.fov) or 45
+  if buttons & B.UP ~= 0 then fov = fov - 0.5 elseif buttons & B.DOWN ~= 0 then fov = fov + 0.5 end
+  vw.write_f32(f + M.OFF.fov, math.max(5, math.min(100, fov)))
+end
+
+local steering = false
+function M.steer_tick()
+  if M.pad_control and M.can_steer() and M.on() and not job and not M.hold then
+    if not steering then last_buttons = vw.pad() or 0; steering = true end
+    steer()
+  elseif steering then
+    vw.pad_block(0)
+    steering = false
+  end
+end
 
 return M

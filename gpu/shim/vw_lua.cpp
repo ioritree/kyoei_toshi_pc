@@ -35,6 +35,8 @@ uintptr_t runtime_image_base(void); // src/probe.c
 uint64_t runtime_image_size(void);
 int runtime_guest_call_submit(uint64_t fn, const uint64_t args[6]); // src/runtime_thread.c
 int runtime_guest_call_poll(int ticket, uint64_t* result, char* thread, size_t size);
+void runtime_pad_peek(uint32_t* buttons, uint8_t axes[6]); // src/runtime_pad.c
+void runtime_pad_block(int ms);
 }
 
 namespace VwLua {
@@ -366,6 +368,22 @@ int Call(lua_State* state) {
 // out parameter of a function called with vw.call. It is the same buffer for every script and for
 // the whole run.
 alignas(64) uint8_t scratch[4096];
+// vw.pad() -> buttons, left x, left y, right x, right y, L2, R2 (sticks 0-255, 128 centre).
+int Pad(lua_State* state) {
+    uint32_t buttons = 0;
+    uint8_t axes[6] = {128, 128, 128, 128, 0, 0};
+    runtime_pad_peek(&buttons, axes);
+    lua_pushinteger(state, lua_Integer(buttons));
+    for (uint8_t a : axes) lua_pushinteger(state, lua_Integer(a));
+    return 7;
+}
+
+// vw.pad_block(ms): the game sees a released pad for ms more (0 ends it now).
+int PadBlock(lua_State* state) {
+    runtime_pad_block(int(luaL_checkinteger(state, 1)));
+    return 0;
+}
+
 int Scratch(lua_State* state) {
     lua_pushinteger(state, lua_Integer(reinterpret_cast<uintptr_t>(scratch)));
     return 1;
@@ -637,6 +655,7 @@ constexpr luaL_Reg VwFunctions[] = {
     {"read_string", ReadString}, {"readable", Readable}, {"hex", Hex}, {"patch", DoPatch},
     {"panel", Panel}, {"on_frame", OnFrame}, {"get", Get}, {"put", Put}, {"log", LuaLog},
     {"time", Time}, {"frame", Frame}, {"call", Call}, {"call_result", CallResult}, {"scratch", Scratch},
+    {"pad", Pad}, {"pad_block", PadBlock},
     {nullptr, nullptr},
 };
 
@@ -668,6 +687,7 @@ std::vector<std::pair<std::string, fs::file_time_type>> ListScripts() {
 
 void Unload() {
     UndoPatches();
+    runtime_pad_block(0);
     panels.clear();
     frame_callbacks.clear();
     scripts.clear();

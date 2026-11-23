@@ -505,10 +505,32 @@ static void update_button_icons(void) {
 /* After the menu or the text dialog closes, buttons still held (the Cross that accepted a
  * name) stay hidden until released: the game would take them as a new press. */
 static int hold_after_capture;
+/* The F1 Lua scripts (gpu/shim/vw_lua.cpp): vw.pad() reads the host pad as last sampled, and
+ * vw.pad_block(ms) hands the game a released pad until ms from now (renewed every frame by a
+ * script that steers something itself, e.g. the free camera; it lapses if the script stops). */
+static PadData raw_last;
+static uint64_t block_until_us;
+void runtime_pad_peek(uint32_t *buttons, uint8_t axes[6]) {
+    pthread_mutex_lock(&lock);
+    *buttons=raw_last.buttons;
+    axes[0]=raw_last.left_x; axes[1]=raw_last.left_y; axes[2]=raw_last.right_x; axes[3]=raw_last.right_y;
+    axes[4]=raw_last.l2; axes[5]=raw_last.r2;
+    pthread_mutex_unlock(&lock);
+}
+void runtime_pad_block(int ms) {
+    pthread_mutex_lock(&lock);
+    block_until_us=ms>0 ? now_us()+(uint64_t)ms*1000u : 0;
+    pthread_mutex_unlock(&lock);
+}
+static void block_sample(PadData *d) {
+    if (!block_until_us || now_us()>=block_until_us) return;
+    d->buttons=0; d->left_x=d->left_y=d->right_x=d->right_y=128; d->l2=d->r2=0; d->touch_count=0;
+}
 static void sample(PadData *d) {
     sample_host(d);
+    raw_last=*d;
     update_button_icons();
-    if (vwgpu_overlay_captures_input()) { hold_after_capture=1; return; }
+    if (vwgpu_overlay_captures_input()) { hold_after_capture=1; block_sample(d); return; }
     record_sample(d);
     read_inject();
     replay_sample(d);
@@ -523,6 +545,7 @@ static void sample(PadData *d) {
         if (d->buttons) d->buttons=0;
         else hold_after_capture=0;
     }
+    block_sample(d);
 }
 
 static ABI int32_t pad_get_handle(int32_t user, int32_t type, int32_t index) {
