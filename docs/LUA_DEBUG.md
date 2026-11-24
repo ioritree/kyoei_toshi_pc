@@ -41,6 +41,7 @@ real addresses (the port applied the relocations): use them as they are, without
 | `vw.call(addr, ...)` → ticket or nil | queues a call of a game function (an address in the game image) with up to 6 integer arguments. It runs on the game's main thread during a later frame (the pad read drains one call per read), never in the script; nil when the 8-entry queue is full |
 | `vw.pad()` → buttons, lx, ly, rx, ry, l2, r2 | the host pad (or keyboard fallback) as last sampled for the game: PS4 button bits (`0x400` L1, `0x800` R1, `0x8` Options, `0x10` d-pad up …), sticks 0-255 with 128 centred, triggers 0-255 |
 | `vw.pad_block(ms)` | the game gets a released pad for the next ms (0: now ends it). Renew it every frame while a script steers something with `vw.pad()`; it lapses on its own if the script stops, and a reload ends it |
+| `vw.key_pressed("F9")` → bool | true once per press of a function key F1-F12 since the last call (the game still gets the key) |
 | `vw.scratch()` → address | a 4 KiB buffer of host memory that game code may write, e.g. the out parameter of a function called with `vw.call`. One buffer for every script and the whole run |
 | `vw.call_result(ticket)` | nil until the call has run, then its return value and the thread name (once); false for an unknown ticket. Poll it from `vw.on_frame` |
 

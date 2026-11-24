@@ -310,6 +310,85 @@ function M.equip_tick()
   end
 end
 
+-- ---- Keeping an outfit ----
+-- A stage change (and some story events) puts the game's own clothes back on. With the lock on,
+-- the outfit remembered here goes back on once she has been in the new stage for 2 s, then again
+-- whenever something changes it (at most twice per slot and stage, so a change that cannot work
+-- is not retried forever). Kept across reloads and restarts with vw.put ("outfit.<char>.*").
+local STAGE_MGR = 0x1386ad0
+local function stage_now()
+  local m = vw.read_ptr(vw.va(STAGE_MGR))
+  return m and m ~= 0 and vw.read_ptr(m + 0x28) or 0
+end
+-- Costume first: it brings the shoes (slot 8, never changed alone).
+local OUTFIT_ORDER = { 3, 0, 1, 2, 4, 5, 6, 7, 9, 10 }
+local outfits = {}
+local function outfit(char)
+  local o = outfits[char]
+  if o then return o end
+  o = { on = vw.get("outfit." .. char .. ".on", false), ids = {}, stage = 0, seen = 0, tries = {} }
+  for slot, id in vw.get("outfit." .. char .. ".ids", ""):gmatch("(%d+)=(%d+)") do o.ids[tonumber(slot)] = tonumber(id) end
+  outfits[char] = o
+  return o
+end
+local function save_outfit(char, o)
+  local parts = {}
+  for slot, id in pairs(o.ids) do parts[#parts + 1] = slot .. "=" .. id end
+  vw.put("outfit." .. char .. ".ids", table.concat(parts, ","))
+  vw.put("outfit." .. char .. ".on", o.on)
+end
+function M.remember_outfit(char)
+  local o = outfit(char)
+  o.ids = {}
+  for _, s in ipairs(OUTFIT_ORDER) do o.ids[s] = M.equipped(s, char) end
+  save_outfit(char, o)
+end
+-- A pick in the panel while the lock is on becomes part of the kept outfit.
+function M.outfit_picked(char, slot, id)
+  local o = outfit(char)
+  if o.on then o.ids[slot] = id; save_outfit(char, o) end
+end
+
+-- Call from vw.on_frame with the character's unit (nil when not in the scene).
+function M.outfit_tick(char, unit)
+  local o = outfit(char)
+  if not o.on then return end
+  local st = stage_now()
+  if st ~= o.stage then o.stage, o.seen, o.tries = st, 0, {} end
+  if not unit then o.seen = 0 return end
+  o.seen = o.seen + 1
+  if o.seen < 120 or o.seen % 30 ~= 0 then return end
+  if job or #queue > 0 or (vw.read_ptr(vw.va(EXEC)) or 0) ~= 0 then return end
+  local list = {}
+  for _, s in ipairs(OUTFIT_ORDER) do
+    local want = o.ids[s]
+    if want and M.equipped(s, char) ~= want and (o.tries[s] or 0) < 2 then
+      o.tries[s] = (o.tries[s] or 0) + 1
+      list[#list + 1] = want
+    end
+  end
+  if #list > 0 then
+    vw.log(string.format("Outfit lock: putting back %d item(s) on character %d", #list, char))
+    M.equip_list(list, char)
+  end
+end
+
+-- "[x] Keep this outfit  [Remember current]" for a character.
+function M.outfit_lock_row(char, id)
+  local o = outfit(char)
+  local on = ui.checkbox("Keep this outfit##" .. id, o.on)
+  ui.tooltip("After a stage change or a story event puts other clothes on, the outfit remembered here goes back on (2 s after she appears).")
+  if on ~= o.on then
+    o.on = on
+    if on then M.remember_outfit(char) else save_outfit(char, o) end
+  end
+  if o.on then
+    ui.same_line()
+    if ui.button("Remember current##" .. id) then M.remember_outfit(char) end
+    ui.tooltip("Keep what she wears now (e.g. after changing clothes in the game's own menu)")
+  end
+end
+
 -- Item ids of a category, and "id NAME" labels for a combo (names from lib/item_names.lua,
 -- game data made by kyoei_re/tools/item_names.py; ids only without it).
 local ok_names, NAMES = pcall(require, "lib.item_names")
@@ -342,7 +421,7 @@ function M.equipment_combos(char, id)
     for i, v in ipairs(ids) do if v == worn then cur = i break end end
     ui.width(260)
     local pick = ui.combo(string.format("%s##eq%s%d", M.SLOT_NAMES[s], id, s), cur, labels)
-    if pick ~= cur and ids[pick] and not job then M.equip(ids[pick], char) end
+    if pick ~= cur and ids[pick] and not job and M.equip(ids[pick], char) then M.outfit_picked(char, s, ids[pick]) end
   end
   if M.equip_pending() then
     if ui.button("Cancel stuck change##" .. id) then M.cancel_equip() end

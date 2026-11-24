@@ -1004,6 +1004,9 @@ bool HandleEvent(const SDL_Event& event) {
             Vulkan::FrameCapture::Request();
             return true;
         }
+        if (down && !event.key.repeat && event.key.key >= SDLK_F1 && event.key.key <= SDLK_F12) {
+            VwLua::KeyDown(int(event.key.key - SDLK_F1) + 1); // vw.key_pressed
+        }
         if (down && !event.key.repeat && event.key.key == SDLK_F1) {
             debug_open = !debug_open;
             io.MouseDrawCursor = menu_open || debug_open;

@@ -2,6 +2,7 @@
 #include "vw_lua.h"
 
 #include <algorithm>
+#include <atomic>
 #include <chrono>
 #include <cstdarg>
 #include <cstdint>
@@ -384,6 +385,23 @@ int PadBlock(lua_State* state) {
     return 0;
 }
 
+// Presses of F1-F12 since the scripts last asked (VwLua::KeyDown, from the overlay's events).
+std::atomic<int> function_keys[13];
+
+// vw.key_pressed("F9" or 9): true once per press of that function key (the game still gets it).
+int KeyPressed(lua_State* state) {
+    int n = 0;
+    if (lua_type(state, 1) == LUA_TSTRING) {
+        const char* name = lua_tostring(state, 1);
+        if (name[0] == 'F' || name[0] == 'f') n = std::atoi(name + 1);
+    } else {
+        n = int(luaL_checkinteger(state, 1));
+    }
+    if (n < 1 || n > 12) return luaL_error(state, "vw.key_pressed: F1-F12 only");
+    lua_pushboolean(state, function_keys[n].exchange(0) > 0);
+    return 1;
+}
+
 int Scratch(lua_State* state) {
     lua_pushinteger(state, lua_Integer(reinterpret_cast<uintptr_t>(scratch)));
     return 1;
@@ -655,7 +673,7 @@ constexpr luaL_Reg VwFunctions[] = {
     {"read_string", ReadString}, {"readable", Readable}, {"hex", Hex}, {"patch", DoPatch},
     {"panel", Panel}, {"on_frame", OnFrame}, {"get", Get}, {"put", Put}, {"log", LuaLog},
     {"time", Time}, {"frame", Frame}, {"call", Call}, {"call_result", CallResult}, {"scratch", Scratch},
-    {"pad", Pad}, {"pad_block", PadBlock},
+    {"pad", Pad}, {"pad_block", PadBlock}, {"key_pressed", KeyPressed},
     {nullptr, nullptr},
 };
 
@@ -686,6 +704,7 @@ std::vector<std::pair<std::string, fs::file_time_type>> ListScripts() {
 }
 
 void Unload() {
+    for (auto& k : function_keys) k = 0; // a press is for the scripts loaded then
     UndoPatches();
     runtime_pad_block(0);
     panels.clear();
@@ -771,6 +790,10 @@ std::string Call(Callback& c, int budget_ms) {
 }
 
 } // namespace
+
+void KeyDown(int n) {
+    if (n >= 1 && n <= 12) function_keys[n].fetch_add(1);
+}
 
 void Tick() {
     ++frame_count;

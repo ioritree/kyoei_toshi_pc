@@ -52,6 +52,13 @@ vw.panel("Camera", function()
   elseif ui.button("Free camera") then
     C.enable()
   end
+  ui.tooltip("F9 also turns the free camera on and off")
 end)
 
-vw.on_frame(C.tick)
+-- F9 turns the free camera on and off (vw.key_pressed: vwport.exe of 2026-11-24 on).
+vw.on_frame(function()
+  if vw.key_pressed and vw.key_pressed("F9") then
+    if C.on() then C.disable() else C.enable() end
+  end
+  C.tick()
+end)

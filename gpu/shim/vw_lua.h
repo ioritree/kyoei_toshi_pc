@@ -16,4 +16,7 @@ void Tick();
 /// user closed it.
 bool Draw();
 
+/// Event thread: function key Fn (1-12) went down; vw.key_pressed reads it.
+void KeyDown(int n);
+
 } // namespace VwLua

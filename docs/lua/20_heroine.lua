@@ -39,12 +39,14 @@ vw.panel("Heroine", function()
   ui.separator()
   if ui.header("Equipment##heroine") then
     U.equipment_combos(U.CHAR_HEROINE, "heroine")
+    U.outfit_lock_row(U.CHAR_HEROINE, "heroine")
     U.damage_row(U.CHAR_HEROINE, "heroine")
   end
 end)
 
 vw.on_frame(function()
   U.equip_tick()
+  U.outfit_tick(U.CHAR_HEROINE, U.heroine())
   if not (lock_hp or lock_st) then return end
   local h = U.heroine()
   if not h then return end

@@ -40,12 +40,14 @@ vw.panel("Kasiwagi", function()
   ui.separator()
   if ui.header("Equipment##kasiwagi") then
     U.equipment_combos(U.CHAR_KASIWAGI, "kasiwagi")
+    U.outfit_lock_row(U.CHAR_KASIWAGI, "kasiwagi")
     U.damage_row(U.CHAR_KASIWAGI, "kasiwagi")
   end
 end)
 
 vw.on_frame(function()
   U.equip_tick()
+  U.outfit_tick(U.CHAR_KASIWAGI, U.kasiwagi())
   if not (lock_hp or lock_st) then return end
   local h = U.kasiwagi()
   if not h then return end
