@@ -76,11 +76,33 @@ This is a Japanese release: **○ (B) confirms and ✕ (A) cancels**, also in th
 stage select. Pick an episode and a gate (checkpoint) there; R1 + d-pad left/right chooses the
 protagonist.
 
+![The game's stage select](https://github.com/ioritree/kyoei_toshi_pc/releases/download/v1.0.1/stage-select.png)
+
 - It opens at once, without asking: **progress since your last save is lost**.
 - Starting an episode from it resets the protagonist's sex, names and worn clothes. Do not save over
   a normal playthrough afterwards: use another slot.
 - To turn the shortcut off, set the environment variable `VW_STAGE_SELECT=0`. It is only available
   with the supported `eboot.bin`.
+
+### English text (fan translation)
+
+The game is in Japanese only. Players of this port got a fan-made English translation working and
+describe how in [issue #5](https://github.com/ioritree/kyoei_toshi_pc/issues/5) (steps and pictures by
+weicong999-coder, with help from komabear). In short: build the translated `common.psarc` from your own
+dump with the patch's tools, then use it in place of `data/game/DAT/common.psarc`.
+
+- [English patch by QuezacotlStorm](https://github.com/QuezacotlStorm/city-shrouded-in-shadow-Kyoei-Toshi-English-Patch):
+  the one used in issue #5.
+- [English translation by waifoof](https://github.com/waifoof/City-Shrouded-in-Shadow-English-Translation-):
+  an alternative named there by Trasterin.
+
+Before you replace the file:
+
+- **Keep the original `eboot.bin`.** The patch's own one crashes on this port.
+- **Back up `common.psarc`, then delete the one in `data/game/DAT` before copying the new one in.** The
+  setup may have installed it as a hard link: overwriting it in place can change your dump too.
+
+These are separate projects, not part of this port and not tested by its developer.
 
 ### Keyboard
 
