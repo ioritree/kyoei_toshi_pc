@@ -7,7 +7,7 @@ Kyoei Toshi), built on [hachi23/unicorn_overlord_pc](https://github.com/hachi23/
 
 | Dump | State |
 |---|---|
-| CUSA03562 (Japan, JP0700-CUSA03562_00-E060000000000001): `param.sfo` VERSION 01.03, APP_VER 01.00 | Played through the driving chapter and beyond at 60 FPS; saving and loading work |
+| CUSA03562 (Japan, JP0700-CUSA03562_00-E060000000000001): `param.sfo` VERSION 01.03 (APP_VER 01.00 or 01.03) | Played through the driving chapter and beyond at 60 FPS; saving and loading work |
 
 Only this dump is supported. The port's code patches are checked against its `eboot.bin`
 (SHA-256 `42b058e57358cdb0516fb39ddafe583634b03d9987a7950f8fd0c317a8f3af83`): other versions,
@@ -69,6 +69,18 @@ menu also has a **Change game folder** button.
 Any controller Windows knows works (Xbox, DualShock 4, DualSense, ...); the game sees a PS4
 controller. On an Xbox controller: A = ✕, B = ○, X = □, Y = △, Menu = Options, View = touchpad.
 This is a Japanese release: **○ (B) confirms and ✕ (A) cancels**, also in the save and load list.
+
+### Stage select
+
+**R1 + d-pad up** (hold R1, then press up; keyboard: hold 3, press I) opens the game's own developer
+stage select. Pick an episode and a gate (checkpoint) there; R1 + d-pad left/right chooses the
+protagonist.
+
+- It opens at once, without asking: **progress since your last save is lost**.
+- Starting an episode from it resets the protagonist's sex, names and worn clothes. Do not save over
+  a normal playthrough afterwards: use another slot.
+- To turn the shortcut off, set the environment variable `VW_STAGE_SELECT=0`. It is only available
+  with the supported `eboot.bin`.
 
 ### Keyboard
 

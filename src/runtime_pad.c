@@ -8,6 +8,7 @@
  *   IJKL d-pad (I up, K down, J left, L right). */
 #define _GNU_SOURCE
 #include "runtime.h"
+#include "runtime_stage_select.h"
 #include "gpu/vwgpu.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -581,6 +582,7 @@ static ABI int32_t pad_read_state(int32_t handle, PadData *data) {
     pthread_mutex_lock(&lock);
     sample(data); ++reads;
     pthread_mutex_unlock(&lock);
+    data->buttons=runtime_stage_select_buttons(data->buttons);
     return 0;
 }
 /* Buffered read: the port samples once per call, so one entry is returned. */

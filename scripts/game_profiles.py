@@ -34,12 +34,20 @@ PROFILES = {
         # 60 FPS since the guest cond fix; the game's thread priorities and core pinning applied
         # as the PS4 schedules them (kyoei.bat sets the same).
         'defaults': {'VW_ENTER_BUTTON': 'circle', 'VW_FPS_LIMIT': '60', 'VW_PS4_SCHEDULING': '1'},
+        # Uses addresses of the known eboot.bin: only set for that build (run.py).
+        # R1 + d-pad up opens the game's own stage select (src/runtime_stage_select.c).
+        'build_features': {'VW_STAGE_SELECT': '1'},
     },
 }
 
 
 def profile(title_id):
     return PROFILES.get(title_id or '', {})
+
+
+def build_features(title_id):
+    """Defaults that need the eboot.bin build the port's patches were checked against."""
+    return profile(title_id).get('build_features', {})
 
 
 def apply(title_id, env):

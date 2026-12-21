@@ -10,6 +10,9 @@ uintptr_t runtime_lookup(const RuntimeExport *table, size_t count, const char *n
     return 0;
 }
 
+void runtime_guest_calls_drain(void) {}
+uint32_t runtime_stage_select_buttons(uint32_t buttons) { return buttons; }
+
 /* PS4 buttons a host source presses in `map`. */
 static uint32_t pressed_by(const ButtonMap *map, int source) {
     uint32_t ps=0;

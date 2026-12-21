@@ -271,14 +271,16 @@ def main():
             run_script('content_profile.py', game, '--out', out, '--sku', sku)
             prepare_cache.store(out, prepare_key)
 
-        from patches import (eboot_matches, game_app_version, game_profile, game_title_id,
-                             patch_requirements, selected_patches)
+        from patches import (eboot_sha256, game_app_version, game_profile, game_title_id,
+                             patch_requirements, selected_patches, supported_build)
         profile = game_profile(game_title_id(game))
         LOG.write(f'Game: {game_title_id(game)} v{game_app_version(game)} · {original_game}')
+        supported = bool(profile) and supported_build(game, profile)
+        LOG.write(f'eboot.bin: SHA-256 {eboot_sha256(game)}'
+                  + ((' (supported build)' if supported else ' (not the supported build)') if profile else ''))
         support.update(game=game_title_id(game), game_version=game_app_version(game))
         diagnostics.write_summary(LOG.path, support)
-        patched = bool(profile) and ((game_app_version(game) == profile[2] and eboot_matches(game, profile))
-                                     or bool(env.get('VW_FORCE_PATCHES')))
+        patched = bool(profile) and (supported or bool(env.get('VW_FORCE_PATCHES')))
         # The window shows the game's icon (BMP: the format SDL loads without extra libraries).
         try:
             from PIL import Image
@@ -289,6 +291,11 @@ def main():
             pass
         # Per-game settings (scripts/game_profiles.py).
         game_profiles.apply(game_title_id(game), env)
+        if supported:
+            for key, value in game_profiles.build_features(game_title_id(game)).items():
+                if key not in env:
+                    env[key] = value
+                    derived.append(key)
         if patched:
             # The patch notes give the direct memory and VBlank rate the selected patches need.
             names = selected_patches(profile[1], profile[2], env.get('VW_PATCHES', ''), env.get('VW_PATCHES_ONLY') == '1')

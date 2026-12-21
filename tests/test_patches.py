@@ -3,6 +3,7 @@ import tempfile
 import unittest
 import xml.etree.ElementTree as ET
 from pathlib import Path
+from unittest import mock
 
 import patches
 from patches import (compile_patches, external_patches, external_selection, compile_external,
@@ -98,6 +99,19 @@ class GameProfileTests(unittest.TestCase):
             (Path(folder) / 'eboot.bin').write_bytes(b'another build')
             self.assertFalse(eboot_matches(folder, game_profile('CUSA00000')))
             self.assertTrue(eboot_matches(folder, None))  # no profile: nothing to check
+
+    def test_supported_build_goes_by_the_eboot_hash(self):
+        # APP_VER differs between dumps of the same executable (01.00, 01.03: issues #3, #8).
+        import hashlib
+        with tempfile.TemporaryDirectory() as folder, \
+                mock.patch.object(patches, 'game_app_version', return_value='01.03'):
+            (Path(folder) / 'eboot.bin').write_bytes(b'the build')
+            known = (IDS, BUILT_IN, '01.00', hashlib.sha256(b'the build').hexdigest())
+            self.assertTrue(patches.supported_build(folder, known))
+            self.assertFalse(patches.supported_build(folder, (IDS, BUILT_IN, '01.03', '00' * 32)))
+            # Without a known hash the version decides.
+            self.assertTrue(patches.supported_build(folder, (IDS, BUILT_IN, '01.03', None)))
+            self.assertFalse(patches.supported_build(folder, (IDS, BUILT_IN, '01.00', None)))
 
     def test_patch_file_compiles(self):
         with tempfile.TemporaryDirectory() as folder:

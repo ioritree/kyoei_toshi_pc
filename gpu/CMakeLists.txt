@@ -264,6 +264,10 @@ if (WIN32)
     target_compile_options(pad-map-test PRIVATE -UNDEBUG -Wall -Wextra -Werror)
     target_include_directories(pad-map-test PRIVATE .. ../src)
     target_link_libraries(pad-map-test PRIVATE PkgConfig::SDL3 bcrypt -pthread)
+    add_executable(stage-select-test EXCLUDE_FROM_ALL ../tests/test_stage_select.c)
+    set_target_properties(stage-select-test PROPERTIES C_STANDARD 11 C_EXTENSIONS OFF)
+    target_compile_options(stage-select-test PRIVATE -UNDEBUG -Wall -Wextra -Werror)
+    target_include_directories(stage-select-test PRIVATE .. ../src)
 endif()
 
 # Explicit test targets; neither launches the game nor needs a Vulkan device.

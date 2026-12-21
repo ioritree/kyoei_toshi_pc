@@ -92,15 +92,27 @@ def game_profile(title_id):
     return next((g for g in GAMES if title_id in g[0]),None)
 
 
+def eboot_sha256(game):
+    import hashlib
+    try:
+        return hashlib.sha256((Path(game)/'eboot.bin').read_bytes()).hexdigest()
+    except OSError:
+        return None
+
+
 def eboot_matches(game, profile):
     """Whether the game's eboot.bin is the build the profile's patches were checked against."""
     if not profile or not profile[3]:
         return True
-    import hashlib
-    try:
-        return hashlib.sha256((Path(game)/'eboot.bin').read_bytes()).hexdigest()==profile[3]
-    except OSError:
-        return False
+    return eboot_sha256(game)==profile[3]
+
+
+def supported_build(game, profile):
+    """Whether the profile's patches fit this dump. The eboot.bin hash decides when it is known:
+    dumps of the same executable differ in param.sfo's APP_VER (01.00 or 01.03, issues #3, #8)."""
+    if profile[3]:
+        return eboot_matches(game,profile)
+    return game_app_version(game)==profile[2]
 
 
 def selected_patches(xml, app_version, extra, only=False):
@@ -198,17 +210,13 @@ def main():
         write_patches(a.out,[])
         print(f'Patches: no patch profile for {title}: none applied')
         return
-    ids,xml,needed,_sha=profile
+    ids,xml,needed,_=profile
     # The patches are byte writes at the addresses of one game build: on another they would
     # corrupt code, so such a game runs unpatched.
-    version=game_app_version(a.game_dir)
-    if version!=needed and not os.environ.get('VW_FORCE_PATCHES'):
+    if not supported_build(a.game_dir,profile) and not os.environ.get('VW_FORCE_PATCHES'):
         write_patches(a.out,[])
-        print(f'Patches: game version {version}, {xml.name} is for {needed}: none applied')
-        return
-    if not eboot_matches(a.game_dir,profile) and not os.environ.get('VW_FORCE_PATCHES'):
-        write_patches(a.out,[])
-        print(f'Patches: eboot.bin is not the build {xml.name} was checked against: none applied')
+        print(f'Patches: this eboot.bin (version {game_app_version(a.game_dir)}) is not the build '
+              f'{xml.name} was checked against: none applied')
         return
     names=selected_patches(xml,needed,a.extra,os.environ.get('VW_PATCHES_ONLY')=='1')
     segments=eboot_segments((a.out/'eboot.elf').read_bytes())

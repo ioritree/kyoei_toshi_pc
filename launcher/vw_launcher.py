@@ -53,7 +53,7 @@ GAMES = {
     },
     'kyoei': {
         'title_id': 'CUSA03562', 'app_version': '01.00',
-        'version_hint': 'the Japanese release, param.sfo VERSION 01.03 / APP_VER 01.00',
+        'version_hint': 'the Japanese release, param.sfo VERSION 01.03',
         'name': 'City Shrouded in Shadow', 'title': 'Kyoei Toshi', 'run_dir': 'run_kyoei',
         'repo': 'https://github.com/ioritree/kyoei_toshi_pc',
         # The release feed (scripts/updates.py) is Unicorn Overlord's: never offer it here.
@@ -82,7 +82,7 @@ def run_role(argv):
 
 
 sys.path.insert(0, str(RUNTIME / 'scripts'))
-from patches import eboot_matches, game_app_version, game_profile, game_title_id  # noqa: E402
+from patches import game_app_version, game_profile, game_title_id, supported_build  # noqa: E402
 
 
 def load_settings(data):
@@ -113,13 +113,15 @@ def check_game(game_info, folder):
     if title != title_id:
         return False, f'This is {title or "an unknown game"}, not {name} ({title_id}).', None
     warning = None
-    if version != app_version:
-        warning = (f'This dump is version {version}; the port was made for {app_version} '
-                   f'({game_info["version_hint"]}).')
-    elif not eboot_matches(game, game_profile(title)):
+    profile = game_profile(title)
+    if profile:
         # The built-in code patches are for one eboot.bin build: another build has its code
         # elsewhere, so run.py leaves them out.
-        warning = (f'This eboot.bin is not the build the port was made for ({game_info["version_hint"]}).')
+        if not supported_build(game, profile):
+            warning = (f'This eboot.bin is not the build the port was made for ({game_info["version_hint"]}).')
+    elif version != app_version:
+        warning = (f'This dump is version {version}; the port was made for {app_version} '
+                   f'({game_info["version_hint"]}).')
     if warning:
         warning += ('\n\nOther versions are not supported: the port\'s code patches for this game are '
                     'left out, and the game may crash or misbehave. You may still try it.')

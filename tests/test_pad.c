@@ -11,6 +11,9 @@ uintptr_t runtime_lookup(const RuntimeExport *table, size_t count, const char *n
     return 0;
 }
 
+void runtime_guest_calls_drain(void) {}
+uint32_t runtime_stage_select_buttons(uint32_t buttons) { return buttons; }
+
 static void inject(const char *path, const char *tokens) {
     FILE *f=fopen(path,"w");
     assert(f);
