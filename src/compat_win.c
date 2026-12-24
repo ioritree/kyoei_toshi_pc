@@ -124,6 +124,20 @@ void compat_sleep_ns(uint64_t ns) {
         Sleep((DWORD)((ns + 999999) / 1000000));
 }
 
+int compat_stat64(const char *path, struct _stat64 *out) {
+    int result = _stat64(path, out);
+    if (result || out->st_size || (out->st_mode & _S_IFMT) != _S_IFREG) return result;
+    DWORD attributes = GetFileAttributesA(path);
+    if (attributes == INVALID_FILE_ATTRIBUTES || !(attributes & FILE_ATTRIBUTE_REPARSE_POINT)) return 0;
+    int fd = _open(path, _O_RDONLY | _O_BINARY | _O_NOINHERIT);
+    if (fd < 0) return -1;
+    result = _fstat64(fd, out);
+    int error = errno;
+    _close(fd);
+    errno = error;
+    return result;
+}
+
 int compat_remove_tree(const char *path) {
     DWORD attributes = GetFileAttributesA(path);
     if (attributes == INVALID_FILE_ATTRIBUTES) return 0;

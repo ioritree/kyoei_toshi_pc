@@ -59,6 +59,9 @@ static inline int compat_fsync(int fd) { return _commit(fd); }
 static inline char *compat_realpath(const char *path, char *out) { return _fullpath(out, path, PATH_MAX); }
 #define realpath compat_realpath
 
+/* _stat64 that follows a symbolic link to its file: the CRT's reports the link's own size, 0
+ * (mods are links, scripts/mods.py; a game that trusts the size reads nothing). */
+int compat_stat64(const char *path, struct _stat64 *out);
 /* Seconds east of UTC at time t (struct tm has no tm_gmtoff on Windows). */
 long compat_utc_offset(time_t t);
 /* Cryptographic random bytes; 0 or -1. */
