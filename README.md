@@ -90,8 +90,14 @@ protagonist.
 The game is in Japanese only. Players of this port got a fan-made English translation working and
 describe how in [issue #5](https://github.com/ioritree/kyoei_toshi_pc/issues/5) (steps and pictures by
 weicong999-coder, with help from komabear). In short: build the translated `common.psarc` and
-`eboot.bin` from your own dump with the patch's tools, then use them in place of
-`data/game/DAT/common.psarc` and `data/game/eboot.bin`.
+`eboot.bin` from your own dump with the patch's tools, then put both in a mod folder:
+
+```text
+data/mods/English/eboot.bin
+data/mods/English/DAT/common.psarc
+```
+
+The game files stay as they are: remove the `English` folder to play in Japanese again.
 
 - [English translation by waifoof](https://github.com/waifoof/City-Shrouded-in-Shadow-English-Translation-)
   (v1.0): **recommended**, the more complete one. It also translates the button help, speaker names and
@@ -99,14 +105,12 @@ weicong999-coder, with help from komabear). In short: build the translated `comm
 - [English patch by QuezacotlStorm](https://github.com/QuezacotlStorm/city-shrouded-in-shadow-Kyoei-Toshi-English-Patch)
   (Test7): the one used in issue #5.
 
-Before you replace the files:
+Only the `eboot.bin` of the two releases named above is accepted; one you changed yourself is not.
 
-- **Port v1.0.1 and older: keep the original `eboot.bin`** and replace only `common.psarc`. Those versions
-  do not know the English `eboot.bin`, leave the port's code patches out and crash. Some text then stays
-  Japanese. Newer versions accept the `eboot.bin` of the two releases named above; one you changed
-  yourself is not recognized.
-- **Back up both files, then delete the ones in `data/game` before copying the new ones in.** The
-  setup may have installed them as hard links: overwriting them in place can change your dump too.
+**Port v1.0.1 and older** cannot do this. There, replace only `data/game/DAT/common.psarc` and keep the
+original `eboot.bin` (the English one crashes; some text then stays Japanese). Back up `common.psarc`,
+then delete the one in `data/game/DAT` before copying the new one in: the setup may have installed it as
+a hard link, and overwriting it in place can change your dump too.
 
 These are separate projects, not part of this port. Loading and saving were tested with both at one save
 point; neither was played through.

@@ -87,6 +87,32 @@ class ModTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             mods.build_overlay(self.game, self.root / 'out', [('A', a)])
 
+    def test_known_executable_accepted(self):
+        import hashlib
+        known = {hashlib.sha256(b'translated').hexdigest(): 'translation'}
+        root = self.moddir / 'English'
+        root.mkdir(parents=True)
+        (root / 'eboot.bin').write_bytes(b'translated')
+        self.assertEqual(mods.discover(self.moddir, mods.game_names(self.game)), [])
+        with mock.patch.object(mods, 'known_executables', return_value=known):
+            self.assertEqual(mods.discover(self.moddir, mods.game_names(self.game)), ['English'])
+            result = mods.build_overlay(self.game, self.root / 'out', [('English', root)])
+            self.assertEqual((result / 'eboot.bin').read_bytes(), b'translated')
+            self.assertEqual((self.game / 'eboot.bin').read_bytes(), b'original executable')
+            (root / 'eboot.bin').write_bytes(b'something else')
+            with self.assertRaisesRegex(ValueError, 'not one the port knows: translation'):
+                mods.build_overlay(self.game, self.root / 'out', [('English', root)])
+            (root / 'eboot.bin').write_bytes(b'translated')
+            (root / 'sce_module').mkdir()
+            (root / 'sce_module/libc.prx').write_bytes(b'x')
+            with self.assertRaisesRegex(ValueError, 'unsupported'):
+                mods.build_overlay(self.game, self.root / 'out', [('English', root)])
+
+    def test_known_executables_come_from_the_game_profile(self):
+        with mock.patch('patches.game_title_id', return_value='CUSA03562'):
+            self.assertIn('original', mods.known_executables(self.game).values())
+        self.assertEqual(mods.known_executables(self.game), {})
+
     def test_shadps4_sibling_folder_and_global_disable(self):
         legacy = Path(str(self.game) + '-mods')
         folder = legacy / 'game_data/data'

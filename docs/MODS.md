@@ -30,9 +30,11 @@ names the winner. A `<game folder>-mods/` folder beside the game folder (the sha
 loads before the listed mods.
 
 Each start builds a tree of links in `out/mod-game-*` and removes it when the game ends. `/app0`
-is read-only; saves stay where they are. Mods that replace `eboot.bin`, `sce_module` or
+is read-only; saves stay where they are. Mods that replace `sce_module` or
 `sce_sys`, DLL injectors and script plugins are not supported, and symbolic links inside a mod
-are refused.
+are refused. An `eboot.bin` is accepted only when the port knows it by its SHA-256 (`GAMES` in
+`scripts/patches.py`: the original and fan translations of City Shrouded in Shadow); with any other
+one the game does not start and the log says why.
 
 The order and the disabled mods are kept in `mods.json` in the data directory. New folders are
 enabled and go to the end of the list, in alphabetical order.

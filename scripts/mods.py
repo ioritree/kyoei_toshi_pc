@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Merge loose-file mods through links, preserving the original game and mod files."""
 import argparse
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -19,14 +20,24 @@ def child(folder, name):
     return folder / name
 
 
-# The game's own executable and system folders: mods may not replace them.
+# The game's own executable and system folders: mods may not replace them, except by an
+# eboot.bin the built-in patches were checked against (known_executables).
 SYSTEM = ('eboot.bin', 'sce_module', 'sce_sys')
+
+
+def known_executables(game):
+    """{sha256: name} of the eboot.bin files the port knows for this game (patches.py GAMES):
+    the original and translations of its text."""
+    from patches import game_profile, game_title_id
+    profile = game_profile(game_title_id(game))
+    return (profile[3] or {}) if profile else {}
 
 
 def game_names(game):
     """Case-folded names of the game folder's top-level content (CPK archives, data folders,
-    ...): the paths a mod may replace or add under."""
-    return {e.name.casefold() for e in Path(game).iterdir()} - set(SYSTEM)
+    ...): the paths a mod may replace or add under. With eboot.bin when known ones exist."""
+    names = {e.name.casefold() for e in Path(game).iterdir()} - set(SYSTEM)
+    return names | {'eboot.bin'} if known_executables(game) else names
 
 
 def content_root(folder, names):
@@ -73,9 +84,9 @@ def selected(root, config, names):
                              if n in available and n not in disabled))
 
 
-def mod_files(folder, names):
+def mod_files(folder, names, executables=()):
     """(game path, source) of every file a mod replaces or adds under the game's top-level
-    `names`."""
+    `names`. executables: the {sha256: name} an eboot.bin must be one of."""
     root = content_root(folder, names)
     if not root:
         raise ValueError(f'{folder}: expected some of the game folder\'s files or folders inside the mod')
@@ -91,7 +102,12 @@ def mod_files(folder, names):
             # Readme/metadata stay outside the mounted game. Executable patches use the patch
             # compiler (patches.py), with address validation.
             top = relative.parts[0].casefold()
-            if top in SYSTEM:
+            if top == 'eboot.bin' and executables:
+                digest = hashlib.sha256(source.read_bytes()).hexdigest()
+                if digest not in executables:
+                    raise ValueError(f'{source}: this eboot.bin (SHA-256 {digest}) is not one the port knows: '
+                                     + ', '.join(executables.values()))
+            elif top in SYSTEM:
                 raise ValueError(f'Executable/system replacement is unsupported: {source}')
             if top not in names:
                 continue
@@ -170,11 +186,12 @@ def expand(directory):
 def build_overlay(game, out, mods):
     game = Path(game).resolve(strict=True)
     names = game_names(game)
+    executables = known_executables(game)
     replacements = []
     owners = {}
     for name, root in mods:
         count = 0
-        for relative, source in mod_files(root, names):
+        for relative, source in mod_files(root, names, executables):
             key = relative.as_posix().casefold()
             if key in owners:
                 print(f'Mods: {relative}: {owners[key]} -> {name}', file=sys.stderr)
