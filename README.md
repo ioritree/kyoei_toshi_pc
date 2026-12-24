@@ -97,7 +97,8 @@ data/mods/English/eboot.bin
 data/mods/English/DAT/common.psarc
 ```
 
-The game files stay as they are: remove the `English` folder to play in Japanese again.
+The `English` folder can have any name; the names inside it must stay. Use only one translation at a
+time. The game files stay as they are: remove the folder to play in Japanese again.
 
 - [English translation by waifoof](https://github.com/waifoof/City-Shrouded-in-Shadow-English-Translation-)
   (v1.0): **recommended**, the more complete one. It also translates the button help, speaker names and
