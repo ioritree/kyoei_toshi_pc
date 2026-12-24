@@ -271,13 +271,15 @@ def main():
             run_script('content_profile.py', game, '--out', out, '--sku', sku)
             prepare_cache.store(out, prepare_key)
 
-        from patches import (eboot_sha256, game_app_version, game_profile, game_title_id,
+        from patches import (eboot_name, eboot_sha256, game_app_version, game_profile, game_title_id,
                              patch_requirements, selected_patches, supported_build)
         profile = game_profile(game_title_id(game))
         LOG.write(f'Game: {game_title_id(game)} v{game_app_version(game)} · {original_game}')
         supported = bool(profile) and supported_build(game, profile)
+        name = eboot_name(game, profile)
         LOG.write(f'eboot.bin: SHA-256 {eboot_sha256(game)}'
-                  + ((' (supported build)' if supported else ' (not the supported build)') if profile else ''))
+                  + ((f' (supported build{f": {name}" if name else ""})' if supported else ' (not the supported build)')
+                     if profile else ''))
         support.update(game=game_title_id(game), game_version=game_app_version(game))
         diagnostics.write_summary(LOG.path, support)
         patched = bool(profile) and (supported or bool(env.get('VW_FORCE_PATCHES')))

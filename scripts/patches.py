@@ -71,11 +71,15 @@ def compile_patches(xml, names, app_version, segments):
 
 PATCHES_DIR=Path(__file__).resolve().parent.parent/'patches'
 # Built-in patch file per game, the app version its addresses are for and, when known, the
-# sha256 of the only eboot.bin they were checked against (another build of the same version has
-# its code elsewhere: byte writes there corrupt it).
+# {sha256: name} of the eboot.bin files they were checked against (another build of the same
+# version has its code elsewhere: byte writes there corrupt it).
+# The fan translations of City Shrouded in Shadow only replace text inside the original file: same
+# size and code, and no patch touches the replaced text (issue #8).
 # Unicorn Overlord ships no built-in patches; user patch files still apply (patches/).
 GAMES=[({'CUSA03562'},PATCHES_DIR/'Kyoei_Toshi.xml','01.00',
-        '42b058e57358cdb0516fb39ddafe583634b03d9987a7950f8fd0c317a8f3af83')]
+        {'42b058e57358cdb0516fb39ddafe583634b03d9987a7950f8fd0c317a8f3af83': 'original',
+         '2d901f15eb51f915ac833a672c628584e226671c2f171bf8c5597f489ca5e814': 'English by waifoof, v1.0',
+         '1215fb83fc1afa4260abb5ce483c6c9478b13c076a65cfeb1433a6893dee3129': 'English by QuezacotlStorm, Test7'})]
 DMEM_RETAIL_MB=5056  # runtime_memory.c POOL_SIZE default
 
 
@@ -88,7 +92,7 @@ def game_title_id(game):
 
 
 def game_profile(title_id):
-    """(title IDs, built-in XML, app version, eboot sha256 or None) for a known game, else None."""
+    """(title IDs, built-in XML, app version, {eboot sha256: name} or None) for a known game, else None."""
     return next((g for g in GAMES if title_id in g[0]),None)
 
 
@@ -101,10 +105,15 @@ def eboot_sha256(game):
 
 
 def eboot_matches(game, profile):
-    """Whether the game's eboot.bin is the build the profile's patches were checked against."""
+    """Whether the game's eboot.bin is one the profile's patches were checked against."""
     if not profile or not profile[3]:
         return True
-    return eboot_sha256(game)==profile[3]
+    return eboot_sha256(game) in profile[3]
+
+
+def eboot_name(game, profile):
+    """The name of the game's eboot.bin among the profile's known ones, or None."""
+    return (profile[3] or {}).get(eboot_sha256(game)) if profile else None
 
 
 def supported_build(game, profile):

@@ -1,7 +1,7 @@
 /* City Shrouded in Shadow: R1 + d-pad up opens the game's own developer stage select.
  *
  * The addresses are those of one eboot.bin build, so run.py sets VW_STAGE_SELECT=1 only when the
- * dump's eboot.bin has the known SHA-256 (VW_STAGE_SELECT=0 turns the shortcut off). How the game
+ * dump's eboot.bin has a known SHA-256 (patches.py; VW_STAGE_SELECT=0 turns the shortcut off). How the game
  * changes stage: docs/lua/lib/story.lua. The stage manager's request only queues the change; the
  * manager switches in its own update, so it is safe from the pad read (the game's main thread). */
 #include "runtime.h"

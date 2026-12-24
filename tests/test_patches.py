@@ -72,7 +72,7 @@ REQUIREMENTS = """<?xml version="1.0"?>
 class GameProfileTests(unittest.TestCase):
     def setUp(self):
         self.games = patches.GAMES
-        patches.GAMES = [(IDS, BUILT_IN, '01.02', '00' * 32)]
+        patches.GAMES = [(IDS, BUILT_IN, '01.02', {'00' * 32: 'original'})]
 
     def tearDown(self):
         patches.GAMES = self.games
@@ -106,12 +106,32 @@ class GameProfileTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder, \
                 mock.patch.object(patches, 'game_app_version', return_value='01.03'):
             (Path(folder) / 'eboot.bin').write_bytes(b'the build')
-            known = (IDS, BUILT_IN, '01.00', hashlib.sha256(b'the build').hexdigest())
+            known = (IDS, BUILT_IN, '01.00', {hashlib.sha256(b'the build').hexdigest(): 'original',
+                                              hashlib.sha256(b'translated').hexdigest(): 'English'})
             self.assertTrue(patches.supported_build(folder, known))
-            self.assertFalse(patches.supported_build(folder, (IDS, BUILT_IN, '01.03', '00' * 32)))
+            self.assertEqual(patches.eboot_name(folder, known), 'original')
+            self.assertFalse(patches.supported_build(folder, (IDS, BUILT_IN, '01.03', {'00' * 32: 'original'})))
+            # A translated eboot.bin with the same code is another known file (issue #8).
+            (Path(folder) / 'eboot.bin').write_bytes(b'translated')
+            self.assertTrue(patches.supported_build(folder, known))
+            self.assertEqual(patches.eboot_name(folder, known), 'English')
+            (Path(folder) / 'eboot.bin').write_bytes(b'something else')
+            self.assertFalse(patches.supported_build(folder, known))
+            self.assertIsNone(patches.eboot_name(folder, known))
             # Without a known hash the version decides.
             self.assertTrue(patches.supported_build(folder, (IDS, BUILT_IN, '01.03', None)))
             self.assertFalse(patches.supported_build(folder, (IDS, BUILT_IN, '01.00', None)))
+
+    def test_known_kyoei_eboots(self):
+        # The original and the two English translations (issue #8); anything else is refused.
+        known = next(g for g in self.games if 'CUSA03562' in g[0])
+        original = '42b058e57358cdb0516fb39ddafe583634b03d9987a7950f8fd0c317a8f3af83'
+        waifoof = '2d901f15eb51f915ac833a672c628584e226671c2f171bf8c5597f489ca5e814'
+        quezacotl = '1215fb83fc1afa4260abb5ce483c6c9478b13c076a65cfeb1433a6893dee3129'
+        self.assertEqual(set(known[3]), {original, waifoof, quezacotl})
+        for sha, expected in ((original, True), (waifoof, True), (quezacotl, True), ('00' * 32, False), (None, False)):
+            with mock.patch.object(patches, 'eboot_sha256', return_value=sha):
+                self.assertEqual(patches.supported_build('.', known), expected)
 
     def test_patch_file_compiles(self):
         with tempfile.TemporaryDirectory() as folder:

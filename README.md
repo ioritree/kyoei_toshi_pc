@@ -10,7 +10,8 @@ Kyoei Toshi), built on [hachi23/unicorn_overlord_pc](https://github.com/hachi23/
 | CUSA03562 (Japan, JP0700-CUSA03562_00-E060000000000001): `param.sfo` VERSION 01.03 (APP_VER 01.00 or 01.03) | Played through the driving chapter and beyond at 60 FPS; saving and loading work |
 
 Only this dump is supported. The port's code patches are checked against its `eboot.bin`
-(SHA-256 `42b058e57358cdb0516fb39ddafe583634b03d9987a7950f8fd0c317a8f3af83`): other versions,
+(SHA-256 `42b058e57358cdb0516fb39ddafe583634b03d9987a7950f8fd0c317a8f3af83`) and the two
+[English versions](#english-text-fan-translation) of that file: other versions,
 earlier or later than 1.03, are not guaranteed to work. The setup warns about another version
 or `eboot.bin` build but lets you try it; the code patches are then left out.
 
@@ -88,21 +89,27 @@ protagonist.
 
 The game is in Japanese only. Players of this port got a fan-made English translation working and
 describe how in [issue #5](https://github.com/ioritree/kyoei_toshi_pc/issues/5) (steps and pictures by
-weicong999-coder, with help from komabear). In short: build the translated `common.psarc` from your own
-dump with the patch's tools, then use it in place of `data/game/DAT/common.psarc`.
+weicong999-coder, with help from komabear). In short: build the translated `common.psarc` and
+`eboot.bin` from your own dump with the patch's tools, then use them in place of
+`data/game/DAT/common.psarc` and `data/game/eboot.bin`.
 
-- [English patch by QuezacotlStorm](https://github.com/QuezacotlStorm/city-shrouded-in-shadow-Kyoei-Toshi-English-Patch):
-  the one used in issue #5.
-- [English translation by waifoof](https://github.com/waifoof/City-Shrouded-in-Shadow-English-Translation-):
-  an alternative named there by Trasterin.
+- [English translation by waifoof](https://github.com/waifoof/City-Shrouded-in-Shadow-English-Translation-)
+  (v1.0): **recommended**, the more complete one. It also translates the button help, speaker names and
+  168 pictures.
+- [English patch by QuezacotlStorm](https://github.com/QuezacotlStorm/city-shrouded-in-shadow-Kyoei-Toshi-English-Patch)
+  (Test7): the one used in issue #5.
 
-Before you replace the file:
+Before you replace the files:
 
-- **Keep the original `eboot.bin`.** The patch's own one crashes on this port.
-- **Back up `common.psarc`, then delete the one in `data/game/DAT` before copying the new one in.** The
-  setup may have installed it as a hard link: overwriting it in place can change your dump too.
+- **Port v1.0.1 and older: keep the original `eboot.bin`** and replace only `common.psarc`. Those versions
+  do not know the English `eboot.bin`, leave the port's code patches out and crash. Some text then stays
+  Japanese. Newer versions accept the `eboot.bin` of the two releases named above; one you changed
+  yourself is not recognized.
+- **Back up both files, then delete the ones in `data/game` before copying the new ones in.** The
+  setup may have installed them as hard links: overwriting them in place can change your dump too.
 
-These are separate projects, not part of this port and not tested by its developer.
+These are separate projects, not part of this port. Loading and saving were tested with both at one save
+point; neither was played through.
 
 ### Keyboard
 
